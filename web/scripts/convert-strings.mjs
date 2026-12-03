@@ -1,0 +1,158 @@
+// Copies every English + Urdu UI text from the Android app (core/i18n/*Strings.kt) into
+// src/i18n/appStrings.ts, so the website and the app always say the same thing.
+// Run: npm run strings   (CI checks the output is up to date).
+import { readFileSync, writeFileSync, readdirSync } from 'node:fs'
+import { join, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const here = dirname(fileURLToPath(import.meta.url))
+const srcDir = join(here, '../../app/src/main/java/com/easylife/app/core/i18n')
+const outFile = join(here, '../src/i18n/appStrings.ts')
+
+function lex(src) {
+  const toks = []
+  let i = 0
+  while (i < src.length) {
+    const c = src[i]
+    if (c === '/' && src[i + 1] === '/') { while (i < src.length && src[i] !== '\n') i++; continue }
+    if (c === '/' && src[i + 1] === '*') {
+      let depth = 1; i += 2
+      while (i < src.length && depth > 0) {
+        if (src[i] === '/' && src[i + 1] === '*') { depth++; i += 2 } else if (src[i] === '*' && src[i + 1] === '/') { depth--; i += 2 } else i++
+      }
+      continue
+    }
+    if (/\s/.test(c)) { i++; continue }
+    if (c === '"') {
+      if (src.startsWith('"""', i)) throw new Error('raw strings are not supported')
+      let s = ''; i++
+      while (src[i] !== '"') {
+        if (src[i] === '\\') {
+          const n = src[i + 1]
+          if (n === 'n') s += '\n'
+          else if (n === 't') s += '\t'
+          else if (n === 'u') { s += String.fromCharCode(parseInt(src.slice(i + 2, i + 6), 16)); i += 4 }
+          else s += n
+          i += 2
+        } else {
+          if (src[i] === '$' && /[{A-Za-z]/.test(src[i + 1])) throw new Error('string template found: ' + src.slice(i, i + 20))
+          s += src[i]; i++
+        }
+      }
+      i++
+      toks.push({ t: 'str', v: s })
+      continue
+    }
+    if (/[A-Za-z_]/.test(c)) {
+      let j = i
+      while (j < src.length && /[A-Za-z0-9_]/.test(src[j])) j++
+      toks.push({ t: 'id', v: src.slice(i, j) }); i = j; continue
+    }
+    if (/[0-9]/.test(c)) {
+      let j = i
+      while (j < src.length && /[0-9.]/.test(src[j])) j++
+      toks.push({ t: 'num', v: src.slice(i, j) }); i = j; continue
+    }
+    toks.push({ t: 'p', v: c }); i++
+  }
+  return toks
+}
+
+function parseFile(src) {
+  const toks = lex(src)
+  let p = 0
+  const peek = (k = 0) => toks[p + k]
+  const isP = (v, k = 0) => peek(k) && peek(k).t === 'p' && peek(k).v === v
+  const isId = (v, k = 0) => peek(k) && peek(k).t === 'id' && peek(k).v === v
+  const expectP = (v) => { if (!isP(v)) throw new Error(`expected ${v} got ${JSON.stringify(peek())}`); p++ }
+
+  function term() {
+    const tk = peek()
+    if (tk.t === 'str') {
+      p++
+      let s = tk.v
+      while (isP('+') && peek(1).t === 'str') { p++; s += peek().v; p++ }
+      return { k: 'str', v: s }
+    }
+    if (tk.t === 'id' && tk.v === 'Txt') {
+      p++; expectP('(')
+      const en = expr(); expectP(',')
+      const ur = expr()
+      if (isP(',')) p++
+      expectP(')')
+      return { k: 'txt', en, ur }
+    }
+    if (tk.t === 'id' && (tk.v === 'mapOf' || tk.v === 'listOf')) {
+      p++; expectP('(')
+      const items = []
+      while (!isP(')')) { items.push(expr()); if (isP(',')) p++ }
+      expectP(')')
+      return { k: tk.v === 'mapOf' ? 'map' : 'list', items }
+    }
+    throw new Error('unexpected ' + JSON.stringify(tk) + ' near ' + JSON.stringify(toks.slice(p - 5, p + 5)))
+  }
+  function expr() {
+    const a = term()
+    if (isId('to')) { p++; const b = expr(); return { k: 'pair', a, b } }
+    return a
+  }
+
+  const objects = []
+  while (p < toks.length) {
+    if (isId('object') && peek(1).t === 'id') {
+      const name = peek(1).v
+      p += 2; expectP('{')
+      const members = []
+      let depth = 1
+      while (depth > 0) {
+        if (isP('{')) { depth++; p++; continue }
+        if (isP('}')) { depth--; p++; continue }
+        if (depth === 1 && isId('val')) {
+          const prop = peek(1).v
+          p += 2
+          if (isP(':')) { while (!isP('=')) p++ }
+          expectP('=')
+          members.push({ name: prop, value: expr() })
+          continue
+        }
+        p++ // fun bodies and anything else are skipped; they are written by hand in TypeScript
+      }
+      objects.push({ name, members })
+      continue
+    }
+    p++
+  }
+  return objects
+}
+
+const js = (s) => JSON.stringify(s)
+function emit(node, indent) {
+  switch (node.k) {
+    case 'str': return js(node.v)
+    case 'txt': return `T(${emit(node.en, indent)}, ${emit(node.ur, indent)})`
+    case 'pair': return `[${emit(node.a, indent)}, ${emit(node.b, indent)}]`
+    case 'list': return `[\n${node.items.map((x) => indent + '  ' + emit(x, indent + '  ')).join(',\n')},\n${indent}]`
+    case 'map':
+      return `{\n${node.items.map((x) => `${indent}  ${js(x.a.v)}: ${emit(x.b, indent + '  ')}`).join(',\n')},\n${indent}}`
+  }
+}
+
+const files = readdirSync(srcDir).filter((f) => f.endsWith('Strings.kt')).sort()
+let out = `// GENERATED by scripts/convert-strings.mjs from the Android app's core/i18n/*Strings.kt. Do not edit by hand.\n`
+out += `// Placeholders use Kotlin/printf style (%1$s, %2$d); format them with fmtTxt().\n`
+out += `import { T } from './txt'\n`
+let count = 0
+for (const f of files) {
+  const objects = parseFile(readFileSync(join(srcDir, f), 'utf8'))
+  out += `\n// ---- ${f}\n`
+  for (const o of objects) {
+    out += `export const ${o.name} = {\n`
+    for (const m of o.members) {
+      out += `  ${m.name}: ${emit(m.value, '  ')},\n`
+      count++
+    }
+    out += `} as const\n`
+  }
+}
+writeFileSync(outFile, out)
+console.log(`Wrote ${count} entries from ${files.length} files to ${outFile}`)

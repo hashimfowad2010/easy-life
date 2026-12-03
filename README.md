@@ -4,7 +4,7 @@
 
 Built for ILAP 2027 by a student of Beaconhouse BSS JTC, Lahore. Free, works offline, and keeps money data on the phone. The optional Smart AI uses Google Gemini's free tier, so nothing needs a paid plan.
 
-**[⬇ Download the latest APK](https://github.com/hashimfowad2010/easy-life/releases/latest/download/EasyLife.apk)** · [All releases](https://github.com/hashimfowad2010/easy-life/releases)
+**[⬇ Download the latest APK](https://github.com/hashimfowad2010/easy-life/releases/latest/download/EasyLife.apk)** · **[🌐 Use it in your browser](https://hashimfowad2010.github.io/easy-life/)** · [All releases](https://github.com/hashimfowad2010/easy-life/releases)
 
 | Today (demo data) | Bijli Guard | اردو میں | Your colours |
 |---|---|---|---|
@@ -84,13 +84,18 @@ flowchart LR
 
 Code map: see [CLAUDE.md](CLAUDE.md) (conventions) and [PLAN.md](PLAN.md) (decisions). Progress per phase: [PROGRESS.md](PROGRESS.md). Manual test list: [QA.md](QA.md).
 
+## Use it as a website
+
+Everything in the app also runs in a browser, on a phone or a computer: **https://hashimfowad2010.github.io/easy-life/**. Open it once and it works offline; in Chrome or Edge choose **Install** (on iPhone: Share → Add to Home Screen) to get an app icon. Your data stays in that browser on that device, encrypted. Differences from the Android app: a website can't read SMS (paste or share bank messages instead) and can't wake up in the background (warnings appear when you open it, plus a notification if you allow them). Code and details: [`web/`](web/README.md).
+
 ## Build, CI and releases
 
 There is no local build step: GitHub Actions builds everything.
 
-- **CI** (`.github/workflows/ci.yml`, every push): Android unit tests, debug APK, lint; Cloud Functions build + tests; Firestore security rules tested on the Firestore emulator; Remote Config template check.
+- **CI** (`.github/workflows/ci.yml`, every push): Android unit tests, debug APK, lint; website lint, tests and build; Cloud Functions build + tests; Firestore security rules tested on the Firestore emulator; Remote Config template check.
 - **Emulator smoke test** (`smoke.yml`): installs the app on an Android 14 emulator and walks every main screen in English and Urdu, saving screenshots.
 - **Release** (`release.yml`): push a tag `vA.B.C` and CI builds a signed APK, verifies the signature, and publishes a GitHub Release with `EasyLife.apk` and notes from `release-notes/vA.B.C.md`.
+- **Website** (`pages.yml`): every push to `main` that touches `web/` builds the website and publishes it on GitHub Pages (once Pages is switched on: Settings → Pages → Source: GitHub Actions). Optional secret `FIREBASE_WEB_CONFIG` switches on its online parts.
 - **Deploy Firebase** (`deploy-firebase.yml`, manual): Firestore rules, Remote Config, or the optional paid Cloud Functions.
 
 Firebase is optional for building: without the `GOOGLE_SERVICES_JSON` secret the app builds with online features off and says so in Settings.
@@ -190,9 +195,10 @@ It writes `impact-by-pilot.csv` (events per pilot code, number of phones), `feed
 
 ```
 app/                      Android app (one Gradle module, package-by-feature)
+web/                      the same app as a website / PWA (React + TypeScript + Vite)
 ai-prompts/               shared cloud prompts + JSON schemas (versioned)
 firebase/                 Firestore rules, Remote Config template, Cloud Functions (TypeScript)
 release-notes/            notes for each GitHub Release
-.github/workflows/        CI, emulator smoke test, release, manual Firebase deploy
+.github/workflows/        CI, emulator smoke test, release, website (GitHub Pages), manual Firebase deploy
 ```
 

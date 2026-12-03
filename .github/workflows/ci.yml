@@ -76,6 +76,29 @@ jobs:
             app/schemas/
           retention-days: 7
 
+  web:
+    name: Website build, tests, lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install
+        run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Unit tests (parsers, limit engine, router, data)
+        run: npm test
+      - name: Type-check and build (Firebase off)
+        run: npm run build
+
   functions:
     name: Cloud Functions build and tests
     runs-on: ubuntu-latest

@@ -1,0 +1,93 @@
+name: Website
+
+# Builds the Easy Life website (web/) and publishes it on GitHub Pages:
+# https://hashimfowad2010.github.io/easy-life/
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'web/**'
+      - 'app/src/main/assets/**'
+      - 'ai-prompts/**'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build website
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      pages: ${{ steps.pages.outputs.enabled }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install
+        working-directory: web
+        run: npm ci
+
+      - name: Test
+        working-directory: web
+        run: npm test
+
+      # The Firebase *web* config is not a password (it ships inside every web page), but it lives in a secret so
+      # forks don't point at this project. Without it the website works fully on the device, with online parts off.
+      - name: Build
+        working-directory: web
+        env:
+          VITE_FIREBASE_CONFIG: ${{ secrets.FIREBASE_WEB_CONFIG }}
+        run: |
+          if [ -n "$VITE_FIREBASE_CONFIG" ]; then
+            echo "::notice::Firebase ON for the website (FIREBASE_WEB_CONFIG secret)"
+          else
+            echo "::notice::Firebase OFF for the website: add the FIREBASE_WEB_CONFIG secret to switch on Smart AI, community prices and feedback"
+          fi
+          npm run build
+
+      - name: Is GitHub Pages switched on?
+        id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if source=$(gh api "repos/${{ github.repository }}/pages" --jq .build_type 2>/dev/null); then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            if [ "$source" != "workflow" ]; then
+              echo "::warning::GitHub Pages is set to '$source'. Set Settings → Pages → Source to 'GitHub Actions'."
+            fi
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::GitHub Pages is not switched on yet: Settings → Pages → Source: GitHub Actions, then run this workflow again."
+          fi
+
+      - uses: actions/upload-pages-artifact@v5
+        if: steps.pages.outputs.enabled == 'true'
+        with:
+          path: web/dist
+
+  deploy:
+    name: Publish on GitHub Pages
+    needs: build
+    if: needs.build.outputs.pages == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5

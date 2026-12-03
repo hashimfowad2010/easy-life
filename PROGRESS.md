@@ -1,8 +1,8 @@
 # Progress
 
-**Latest release: [v0.9.5](https://github.com/hashimfowad2010/easy-life/releases/tag/v0.9.5)**: colour schemes, text size and a cleaner look; `EasyLife.apk` (30 MB, installs without the Play Protect block) and optional `EasyLife-with-SMS.apk`. Earlier: v0.9.4 (two APKs, share/paste bank SMS), v0.9.3 (Firebase connected; blocked by Play Protect on some phones), v0.9.2 (Gemini, Firebase off), v0.9.1 (smaller download), v0.9.0 (first release, 120 MB).
+**Latest release: [v0.10.0](https://github.com/hashimfowad2010/easy-life/releases/tag/v0.10.0)**: Easy Life as a website at **https://hashimfowad2010.github.io/easy-life/** (installable, offline, English/Urdu), same app APKs. Earlier: v0.9.5 (colour schemes, text size, cleaner look), v0.9.4 (two APKs, share/paste bank SMS), v0.9.3 (Firebase connected; blocked by Play Protect on some phones), v0.9.2 (Gemini, Firebase off), v0.9.1 (smaller download), v0.9.0 (first release, 120 MB).
 
-Updated: 24 Oct 2026. Every item marked done is in `main`, builds in CI and passes its unit tests. The emulator smoke test walks the main screens in English and Urdu on every push.
+Updated: 3 Dec 2026. Every item marked done is in `main`, builds in CI and passes its unit tests. The emulator smoke test walks the main screens in English and Urdu on every push.
 
 **Firebase status:** connected since v0.9.3 (project `easy-life`, free Spark plan): anonymous sign-in, Firestore with the published rules, AI Logic (Gemini Developer API), Crashlytics. CI and release builds get `google-services.json` from the `GOOGLE_SERVICES_JSON` secret; the emulator smoke test runs without it, so tests never touch the real project.
 
@@ -52,13 +52,26 @@ Not done yet:
 - A TalkBack walk-through on a real phone (labels were checked in code and the one unlabelled button fixed; 200 % font is checked by the emulator on Today, Bijli Guard and Settings). See QA.md.
 - v1.0.0 release.
 
+## Website ✅ (v0.10.0)
+Done: the whole app as a website / installable PWA in `web/` (React + TypeScript + Vite), published by `pages.yml` on GitHub Pages:
+- All five modules, Today, Modules, Scan, Settings, onboarding, demo mode, impact report (CSV + print to PDF), feedback, developer tools; English and Urdu (right-to-left, Nastaliq/Naskh), themes, colour schemes, text sizes.
+- Pure logic ported from `core/*` (limit engine, tariffs, bill/meter/receipt/SMS/list parsers, budget pairing and rules, basket comparison, AI router with masking and the 15-a-day Gemini limit); 88 Vitest tests on the same fictional fixtures.
+- On-device: OCR with tesseract.js served from the site, data in one AES-GCM encrypted IndexedDB record (non-extractable key), works offline (service worker), WebAuthn lock for Budget, the browser's own translator / speech where available.
+- Bank SMS pasted or shared in (Web Share Target when installed on Android); OTP/security messages dropped first; shared content deleted from the browser cache as soon as it is read.
+- Alerts when the site is opened (plus system notifications if allowed): websites can't run in the background.
+- Firebase optional at build time (`FIREBASE_WEB_CONFIG` secret): Smart AI (Gemini), community prices, impact counts, feedback.
+
+Not done yet: switch on GitHub Pages (Settings → Pages → Source: GitHub Actions) and, optionally, the Firebase web app + secret.
+
 ## Known issues
 - Parsers are tuned on fictional samples only; real bills may need Parser Lab tuning (see `test-data.README.md`).
 - On the Modules grid in Urdu the fifth tile (Smart Shopping) is below the fold on small screens; scroll down.
 - Online features are off until Firebase is connected.
 
 ## What to test on your phone
-Install `EasyLife.apk` from the latest release, then follow [QA.md](QA.md). Quick path (10 minutes):
+**Website:** open https://hashimfowad2010.github.io/easy-life/ in Chrome on the phone → onboarding → "Try with demo data" → walk Today, Bills, Budget, Urdu Helper (Scan → sample circular) and Smart Shopping → Compare; then menu → **Install app**, turn on aeroplane mode and open it again (it still works).
+
+**App:** install `EasyLife.apk` from the latest release, then follow [QA.md](QA.md). Quick path (10 minutes):
 1. Onboarding in اردو: the whole app flips right-to-left.
 2. Today → "Try with demo data": Bijli Guard card, LESCO bill, Groceries budget, reminder.
 3. Bijli Guard → read the projection; Appliances → "See saving tips".

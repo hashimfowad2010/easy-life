@@ -8,6 +8,13 @@
 - Release notes: `release-notes/<tag>.md` (must contain "What to test on your phone").
 - Toolchain: AGP 9.4 (built-in Kotlin — no `kotlin-android` plugin), Kotlin 2.4, KSP 2.3, Gradle 9.8, JDK 21 in CI, compile/target SDK 37, minSdk 26.
 
+## Website (`web/`)
+- The whole app as a PWA: React 19 + TypeScript 7 + Vite 8, vite-plugin-pwa (`src/sw.ts`), deployed by `.github/workflows/pages.yml` to https://hashimfowad2010.github.io/easy-life/. CI job `web`: `npm ci && npm run lint && npm test && npm run build` in `web/`.
+- Pure logic in `web/src/core` mirrors the Kotlin `core/*` (same fixtures, tested with Vitest). Change both when a rule changes.
+- Strings: `src/i18n/appStrings.ts` is generated from the Kotlin tables (`npm run strings`; don't hand-edit). Website-only wording goes in `src/i18n/webStrings.ts` (`SWeb`) and says "this device / this browser", never "this phone".
+- Same product rules as below (Txt everywhere, Fmt digits, SourceChip/DemoChip, confirm screens, masking, just-in-time permissions, no secrets). Data: one AES-GCM record in IndexedDB with a non-extractable key. Shared text/photos (share target) are deleted as soon as they are read.
+- Firebase is optional at build time (`VITE_FIREBASE_CONFIG` from the `FIREBASE_WEB_CONFIG` secret).
+
 ## Code layout (package-by-feature, one Gradle module)
 ```
 com.easylife.app
