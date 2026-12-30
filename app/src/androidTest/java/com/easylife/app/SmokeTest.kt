@@ -12,6 +12,8 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasTextExactly
 import androidx.compose.ui.test.isRoot
@@ -23,6 +25,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import androidx.core.os.LocaleListCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -310,6 +313,20 @@ class SmokeTest {
         }
     }
 
+    private fun scrollTo(text: String) {
+        compose.waitForIdle()
+        compose.waitUntil(20_000) { compose.onAllNodes(hasScrollAction()).fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodes(hasScrollToIndexAction()).onFirst().performScrollToNode(hasText(text, substring = true))
+        compose.waitForIdle()
+    }
+
+    private fun type(label: String, value: String) {
+        val field = compose.onAllNodes(hasText(label, substring = true) and hasSetTextAction()).onFirst()
+        runCatching { field.performScrollTo() }
+        field.performTextReplacement(value)
+        compose.waitForIdle()
+    }
+
     /** Switch the demo meter to net billing and see the solar card replace the ordinary bill estimate. */
     private fun solarHome() {
         click("Today")
@@ -319,15 +336,33 @@ class SmokeTest {
         click("Net billing")
         waitText("Buyback rate")
         shot("en-18-meter-solar")
+        type("Export reading on the last bill", "500")
         click("Save")
         waitText("Daily allowance")
-        compose.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("Solar this month"))
-        waitText("Add the export reading")
+        scrollTo("Solar this month")
+        // Without a rate the app asks instead of guessing.
+        waitText("Add your buyback rate")
+        clickDescription("Meter settings")
+        waitText("Solar panels")
+        type("Buyback rate", "10")
+        click("Save")
+        waitText("Solar this month")
+        scrollTo("Add reading")
+        click("Add reading")
+        waitText("Reading (kWh units on the meter)")
+        type("Reading (kWh units on the meter)", "10720")
+        type("Export reading", "560")
+        shot("en-23-solar-reading")
+        click("Save")
+        scrollTo("Solar this month")
+        waitText("Given to the grid so far")
+        waitText("60 units")
+        waitText("Estimated")
         shot("en-19-solar-card")
         clickDescription("Meter settings")
         click("No solar")
         click("Save")
-        waitText("Daily allowance")
+        waitText("Estimated bill this cycle")
         back()
     }
 

@@ -389,6 +389,7 @@ private fun SolarCard(s: SolarSummary, d: MeterDashboard, lang: AppLanguage) {
             Text(SCommon.estimated.t(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (s.needsExportReading) InfoBanner(SSolar.needExport.t())
+        if (s.needsExportReading && s.needsRate) Spacer(Modifier.height(8.dp))
         if (s.needsRate) InfoBanner(SSolar.needRate.t())
         Spacer(Modifier.height(6.dp))
         Text(SSolar.note.t(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
