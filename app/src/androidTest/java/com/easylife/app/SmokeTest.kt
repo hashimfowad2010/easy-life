@@ -304,6 +304,8 @@ class SmokeTest {
             click("Export all my data")
             waitText("Exported")
             check(file.readText().contains("\"schema\": 2")) { "backup not written" }
+            // The "Exported" message covers the row below it until it goes away.
+            compose.waitUntil(15_000) { compose.onAllNodesWithText("Exported (", substring = true).fetchSemanticsNodes().isEmpty() }
             click("Restore from a backup")
             waitText("Replace everything on this phone?")
             shot("en-22-restore-question")
