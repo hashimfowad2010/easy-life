@@ -387,6 +387,11 @@ class SmokeTest {
                 .putExtra(Intent.EXTRA_TEXT, "Hello\n$code"),
         )
         waitText("Update for \"Nani\"", 30_000)
+        scenario?.close()
+        scenario = ActivityScenario.launch(Intent(instrumentation.targetContext, MainActivity::class.java).putExtra(MainActivity.EXTRA_ROUTE, "limits/listen"))
+        waitText("Daily allowance", 30_000)
+        clickDescription("Family")
+        waitText("Update for \"Nani\"", 30_000)
         shot("en-20-family-preview")
         click("Add to my phone")
         waitText("Shared by family", 30_000)

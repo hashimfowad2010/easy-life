@@ -72,6 +72,8 @@ export function toTables(d: AppData): Tables {
       for (const k of s.times ?? []) o[k] = toEpoch(o[k])
       for (const k of s.flags ?? []) if (k in o) o[k] = o[k] === true || o[k] === 1 ? 1 : 0
       for (const k of s.lists ?? []) o[k] = JSON.stringify(o[k] ?? [])
+      // The website works in rupees only; the app stores the currency with each payment.
+      if (name === 'transactions') o.currency ??= 'PKR'
       if (name === 'review_items') o.payload = null
       if (name === 'price_reports') {
         if (o.keepLocal === true) o.uploaded = 1

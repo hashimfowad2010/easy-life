@@ -82,6 +82,7 @@ import com.easylife.app.feature.shopping.ShoppingScreen
 import com.easylife.app.feature.today.TodayScreen
 import com.easylife.app.feature.urdu.DocumentScreen
 import com.easylife.app.feature.urdu.UrduScreen
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** App-wide snackbar, so any screen can show "Saved" / "Undo". */
@@ -114,6 +115,8 @@ fun EasyLifeRoot(viewModel: MainViewModel, prefs: UserPrefs) {
     LaunchedEffect(deepLink, prefs.onboardingDone) {
         val link = deepLink ?: return@LaunchedEffect
         if (!prefs.onboardingDone) return@LaunchedEffect
+        // Opened from closed (a shared message, a notification, the widget): wait until the first screen exists.
+        nav.currentBackStackEntryFlow.first()
         viewModel.consumeDeepLink()
         when (link) {
             is DeepLink.Route -> nav.openPath(link.path)
