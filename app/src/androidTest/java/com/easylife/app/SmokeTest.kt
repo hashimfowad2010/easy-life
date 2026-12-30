@@ -1,6 +1,10 @@
 package com.easylife.app
 
+import android.app.Activity
+import android.app.Instrumentation
 import android.content.Intent
+import android.content.IntentFilter
+import android.net.Uri
 import android.graphics.Bitmap
 import android.os.Looper
 import androidx.appcompat.app.AppCompatDelegate
@@ -9,6 +13,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasTextExactly
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.printToString
@@ -223,11 +228,6 @@ class SmokeTest {
         shot("en-16-impact-report")
         back()
         waitText("Language")
-        click("Restore from a backup")
-        // The system file picker opens on top: come straight back.
-        Thread.sleep(1_500)
-        instrumentation.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
-        waitText("Restore from a backup")
         solarHome()
         familyMessage()
         // Urdu: the whole UI right-to-left. Switch while the app is open, then start fresh on Today.
@@ -274,6 +274,39 @@ class SmokeTest {
             throw e
         } finally {
             setFontScale(1.0f)
+        }
+        exportAndRestore()
+    }
+
+    /**
+     * Settings → Export, then Restore with that file. Android's file picker is answered by the test, everything else
+     * is real. Demo rows are left out of a restore, so afterwards Today is empty again.
+     */
+    private fun exportAndRestore() {
+        val file = File(instrumentation.targetContext.cacheDir, "smoke-backup.json").apply { writeText("") }
+        val picked = Instrumentation.ActivityResult(Activity.RESULT_OK, Intent().setData(Uri.fromFile(file)))
+        val monitors = listOf(Intent.ACTION_CREATE_DOCUMENT, Intent.ACTION_OPEN_DOCUMENT).map { action ->
+            instrumentation.addMonitor(IntentFilter(action).apply { addDataType("*/*") }, picked, true)
+        }
+        try {
+            scenario = ActivityScenario.launch(MainActivity::class.java)
+            setLocale("en")
+            scenario?.close()
+            scenario = ActivityScenario.launch(MainActivity::class.java)
+            click("Settings")
+            click("Export all my data")
+            waitText("Exported")
+            check(file.readText().contains("\"schema\": 2")) { "backup not written" }
+            click("Restore from a backup")
+            waitText("Replace everything on this phone?")
+            shot("en-22-restore-question")
+            compose.onNode(hasTextExactly("Replace")).performClick()
+            waitText("Backup restored", 30_000)
+            click("Today")
+            waitText("Try with demo data", 30_000)
+            scenario?.close()
+        } finally {
+            monitors.forEach(instrumentation::removeMonitor)
         }
     }
 

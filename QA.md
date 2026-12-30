@@ -37,7 +37,14 @@ Tick each item in **both English and Urdu**, and in **light and dark** mode (Set
 - [ ] Calibrate with last bill: realistic numbers accepted, silly numbers refused.
 - [ ] Other limits: create "Mobile data 30 GB", add entries, see the warning colours.
 
+- [ ] Listen: reads the warning in the app's language, or shows how to install the Urdu voice. The "Listen" button on a warning notification does the same.
+- [ ] Family: Send update → WhatsApp → on another phone hold the message → Share → Easy Life → preview → Add; the meter appears there and warns on its own.
+- [ ] Two electricity bills with different reference numbers give two meters.
+- [ ] Meter settings → Net metering / Net billing: Add reading asks for the export reading; the solar card shows units given and an estimate (net billing needs your rate).
+- [ ] Settings → Add a home screen widget: units used, bar and units per day; changes after a new reading; readable in dark mode and Urdu.
+
 ## Bills
+- [ ] A scanned bill offers "Read wrongly? Send a private report": the text has no name, address, reference or phone number.
 - [ ] Sample LESCO bill → confirm screen shows every field; uncertain fields are highlighted; editing then saving works.
 - [ ] Saving an electricity bill also updates Bijli Guard (new cycle + 12-month history).
 - [ ] Notification permission is asked after the first bill is saved (Android 13+), not before.
@@ -55,6 +62,8 @@ Tick each item in **both English and Urdu**, and in **light and dark** mode (Set
 - [ ] Settings → Appearance → Text size: Normal / Large / Larger makes all text bigger; nothing is cut off.
 - [ ] Smart AI page explains Gemini's free-tier data use honestly; the switch stays off until "I am 18 or older. Turn on" is tapped (and that button is disabled in a build without Firebase).
 - [ ] Export all my data → choose a file → a JSON file is written.
+- [ ] Restore from a backup → pick that file → confirm → bills, readings, budget and lists are back; a random file says nothing was changed.
+- [ ] Lock Budget: asks again after a minute away; switching it off, exporting and restoring ask too; amounts hidden on Today and Modules.
 - [ ] Delete all my data → confirm → app restarts at onboarding with nothing left.
 - [ ] Demo mode on/off adds/removes only demo rows (real bills stay).
 - [ ] Tap version 7 times → Developer tools: Parser Lab, SMS Lab (try an OTP: "DISCARD"), error report (copy), AI router (shows why each provider is skipped).

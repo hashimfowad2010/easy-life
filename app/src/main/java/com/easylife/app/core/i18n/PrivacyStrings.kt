@@ -37,6 +37,17 @@ object SPrivacy {
             "سیٹنگز میں آپ اپنا سارا ڈیٹا نکال سکتے ہیں، سب مٹا سکتے ہیں، کوئی بھی حصہ بند کر سکتے ہیں اور سمارٹ AI آن یا آف کر سکتے ہیں۔",
         ),
     )
+    /** Android only: the website has no family sharing or widget. */
+    val appPoints: List<Pair<Txt, Txt>> = listOf(
+        Txt("Family updates go only where you send them", "گھر والوں کی اپ ڈیٹ صرف وہیں جاتی ہے جہاں آپ بھیجیں") to Txt(
+            "When you send your meter to family, the message holds its name, readings and monthly units. It never holds your reference number, address or bill amounts. The home screen widget shows units only.",
+            "گھر والوں کو میٹر بھیجنے پر پیغام میں اس کا نام، ریڈنگ اور ماہانہ یونٹ ہوتے ہیں۔ ریفرنس نمبر، پتہ یا بل کی رقم کبھی نہیں ہوتی۔ ہوم اسکرین وجٹ صرف یونٹ دکھاتا ہے۔",
+        ),
+        Txt("Keep your backup file private", "اپنی بیک اپ فائل محفوظ رکھیں") to Txt(
+            "A backup made with \"Export all my data\" is an ordinary file that anyone can open. Save it somewhere only you can reach.",
+            "\"اپنا سارا ڈیٹا نکالیں\" سے بنی فائل عام فائل ہے جسے کوئی بھی کھول سکتا ہے۔ اسے ایسی جگہ رکھیں جہاں صرف آپ پہنچ سکیں۔",
+        ),
+    )
     val notAdvice = Txt(
         "Easy Life gives estimates and simple explanations, not financial, medical or legal advice.",
         "آسان زندگی اندازے اور آسان وضاحت دیتی ہے، مالی، طبی یا قانونی مشورہ نہیں۔",

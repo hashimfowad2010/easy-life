@@ -621,6 +621,10 @@ export const SPrivacy = {
     [T("Shop prices you choose to share", "دکان کی قیمتیں جو آپ بانٹیں"), T("If you agree, item prices from your receipts are shared anonymously with the store name and a rough area — never your exact location.", "اگر آپ اجازت دیں تو رسید کی قیمتیں دکان کے نام اور تقریبی علاقے کے ساتھ گمنام طور پر شیئر ہوتی ہیں — آپ کی درست جگہ کبھی نہیں۔")],
     [T("You are in control", "اختیار آپ کے پاس ہے"), T("In Settings you can export all your data, delete all your data, turn off any module and turn Smart AI on or off.", "سیٹنگز میں آپ اپنا سارا ڈیٹا نکال سکتے ہیں، سب مٹا سکتے ہیں، کوئی بھی حصہ بند کر سکتے ہیں اور سمارٹ AI آن یا آف کر سکتے ہیں۔")],
   ],
+  appPoints: [
+    [T("Family updates go only where you send them", "گھر والوں کی اپ ڈیٹ صرف وہیں جاتی ہے جہاں آپ بھیجیں"), T("When you send your meter to family, the message holds its name, readings and monthly units. It never holds your reference number, address or bill amounts. The home screen widget shows units only.", "گھر والوں کو میٹر بھیجنے پر پیغام میں اس کا نام، ریڈنگ اور ماہانہ یونٹ ہوتے ہیں۔ ریفرنس نمبر، پتہ یا بل کی رقم کبھی نہیں ہوتی۔ ہوم اسکرین وجٹ صرف یونٹ دکھاتا ہے۔")],
+    [T("Keep your backup file private", "اپنی بیک اپ فائل محفوظ رکھیں"), T("A backup made with \"Export all my data\" is an ordinary file that anyone can open. Save it somewhere only you can reach.", "\"اپنا سارا ڈیٹا نکالیں\" سے بنی فائل عام فائل ہے جسے کوئی بھی کھول سکتا ہے۔ اسے ایسی جگہ رکھیں جہاں صرف آپ پہنچ سکیں۔")],
+  ],
   notAdvice: T("Easy Life gives estimates and simple explanations, not financial, medical or legal advice.", "آسان زندگی اندازے اور آسان وضاحت دیتی ہے، مالی، طبی یا قانونی مشورہ نہیں۔"),
 } as const
 

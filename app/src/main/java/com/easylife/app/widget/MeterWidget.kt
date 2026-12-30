@@ -6,6 +6,8 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.os.Build
 import android.view.View
 import android.widget.RemoteViews
 import com.easylife.app.MainActivity
@@ -97,6 +99,10 @@ internal fun widgetViews(context: Context, c: WidgetContent, lang: AppLanguage):
     }
     setTextColor(R.id.widget_units, context.getColor(color))
     setTextColor(R.id.widget_status, context.getColor(color))
+    // Older Android can't recolour a widget's bar; the number and the words already carry the warning there.
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        setColorStateList(R.id.widget_bar, "setProgressTintList", ColorStateList.valueOf(context.getColor(color)))
+    }
     val open = Intent(context, MainActivity::class.java)
         .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         .putExtra(MainActivity.EXTRA_ROUTE, "limits")

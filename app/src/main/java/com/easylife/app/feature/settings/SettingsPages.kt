@@ -169,7 +169,7 @@ fun PrivacyScreen(onBack: () -> Unit) {
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            SPrivacy.points.forEach { (title, body) ->
+            (SPrivacy.points + SPrivacy.appPoints).forEach { (title, body) ->
                 EasyCard {
                     Text(title.t(), style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(4.dp))

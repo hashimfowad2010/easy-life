@@ -26,9 +26,14 @@ import com.easylife.app.core.limits.FamilyCode
 import com.easylife.app.core.limits.FamilyDecode
 import com.easylife.app.core.limits.FamilyReading
 import com.easylife.app.core.limits.Risk
-import com.easylife.app.widget.WidgetContent
+import com.easylife.app.core.data.repo.MeterBundle
+import com.easylife.app.core.limits.MeterDashboardCalculator
+import com.easylife.app.core.limits.TariffCalculator
+import com.easylife.app.core.limits.TariffConfig
+import com.easylife.app.widget.widgetContent
 import com.easylife.app.widget.widgetViews
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Rule
@@ -37,6 +42,7 @@ import org.junit.runner.RunWith
 import java.io.File
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -194,11 +200,22 @@ class DataSafetyTest {
     fun widgetDrawsInBothLanguages() {
         val dir = (InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let(::File)
             ?: File(context.getExternalFilesDir(null), "screenshots")).apply { mkdirs() }
-        val looks = listOf(
-            Triple("widget-en", WidgetContent("⚡ Home", "93 / 200", "≤ 5.5 / day", "May cross the limit", 46, Risk.DANGER), AppLanguage.EN),
-            Triple("widget-ur", WidgetContent("⚡ گھر", "93 / 200", "روزانہ 5.5 تک", "حد پار ہو سکتی ہے", 46, Risk.DANGER), AppLanguage.UR),
+        // The real texts for a real meter, so the picture is what people will see.
+        val today = LocalDate.now()
+        val meter = MeterEntity(name = "Home", cycleStartDate = today.minusDays(12), cycleStartReading = 1000.0, expectedReadingDate = today.plusDays(18))
+        val dashboard = MeterDashboardCalculator.compute(
+            MeterDashboardCalculator.Input(
+                meterId = 1, limitUnits = 200, safetyBuffer = 5, cycleStartDate = meter.cycleStartDate, cycleStartReading = 1000.0,
+                expectedReadingDate = meter.expectedReadingDate, categoryOverride = null, billingModeOverride = null, calibrationMultiplier = null,
+                meterDigits = 5, readings = listOf(MeterDashboardCalculator.Reading(LocalDateTime.now().minusHours(1), 1093.0, 1)), history = emptyList(),
+                now = LocalDateTime.now(),
+            ),
+            TariffCalculator(Json { ignoreUnknownKeys = true }.decodeFromString(TariffConfig.serializer(), context.assets.open("config/tariffs.json").reader().readText())),
         )
-        for ((name, content, lang) in looks) instrumentation.runOnMainSync {
+        val bundle = MeterBundle(meter, emptyList(), emptyList(), dashboard)
+        for ((name, lang) in listOf("widget-en" to AppLanguage.EN, "widget-ur" to AppLanguage.UR)) instrumentation.runOnMainSync {
+            val content = widgetContent(bundle, lang)
+            assertEquals(Risk.DANGER, content.risk)
             val d = context.resources.displayMetrics.density
             val v: View = assertNotNull(widgetViews(context, content, lang).apply(context, FrameLayout(context)))
             val w = (220 * d).toInt()

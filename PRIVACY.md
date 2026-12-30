@@ -12,6 +12,8 @@
 6. **Anonymous counts only with your OK.** If you opt in, Easy Life sends anonymous counts (for example "a reminder helped pay a bill on time") to show the project's impact. No names, numbers, messages or bills; amounts are rounded. You can switch it off any time.
 7. **Shop prices you choose to share** are sent anonymously with the store name and a rough area — never your exact location.
 8. **You are in control.** Settings lets you export all your data, delete all your data, turn off any module and turn Smart AI on or off.
+9. **Family updates go only where you send them.** The message holds the meter's name, readings and monthly units, never your reference number, address or bill amounts. The home screen widget shows units only.
+10. **Keep your backup file private.** A backup made with "Export all my data" is an ordinary file that anyone can open. Save it somewhere only you can reach.
 
 Easy Life gives estimates and simple explanations, not financial, medical or legal advice.
 
@@ -25,5 +27,7 @@ Easy Life gives estimates and simple explanations, not financial, medical or leg
 6. **صرف اجازت سے گمنام گنتی۔** اجازت دینے پر صرف گمنام گنتی بھیجی جاتی ہے۔ نام، نمبر، پیغامات یا بل نہیں؛ رقم گول کی جاتی ہے۔ کبھی بھی بند کریں۔
 7. **دکان کی قیمتیں** جو آپ بانٹنا چاہیں، دکان کے نام اور تقریبی علاقے کے ساتھ گمنام جاتی ہیں — آپ کی درست جگہ کبھی نہیں۔
 8. **اختیار آپ کے پاس ہے۔** سیٹنگز میں اپنا سارا ڈیٹا نکالیں، سب مٹائیں، کوئی بھی حصہ بند کریں، اور سمارٹ AI آن یا آف کریں۔
+9. **گھر والوں کی اپ ڈیٹ صرف وہیں جاتی ہے جہاں آپ بھیجیں۔** پیغام میں میٹر کا نام، ریڈنگ اور ماہانہ یونٹ ہوتے ہیں، ریفرنس نمبر، پتہ یا بل کی رقم کبھی نہیں۔ ہوم اسکرین وجٹ صرف یونٹ دکھاتا ہے۔
+10. **اپنی بیک اپ فائل محفوظ رکھیں۔** "اپنا سارا ڈیٹا نکالیں" سے بنی فائل عام فائل ہے جسے کوئی بھی کھول سکتا ہے۔ اسے ایسی جگہ رکھیں جہاں صرف آپ پہنچ سکیں۔
 
 آسان زندگی اندازے اور آسان وضاحت دیتی ہے، مالی، طبی یا قانونی مشورہ نہیں۔
