@@ -44,7 +44,7 @@ class CloudImagePreparer @Inject constructor(
         for (line in doc.lines) {
             if (Masker.forCloud(line.text).maskedCount == 0) continue
             // Prefer word-level boxes; fall back to the whole line.
-            val words = line.elements.filter { Masker.forCloud(it.text).maskedCount > 0 || it.text.count(Char::isDigit) >= 4 }
+            val words = line.elements.filter { Masker.forCloud(it.text).maskedCount > 0 || it.text.count(Char::isDigit) >= 3 }
             val boxes = words.mapNotNull { it.box }.ifEmpty { listOfNotNull(line.box) }
             for (b in boxes) {
                 canvas.drawRect(Rect(b.left - 4, b.top - 4, b.right + 4, b.bottom + 4), paint)

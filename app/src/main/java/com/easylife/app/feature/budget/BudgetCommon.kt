@@ -1,5 +1,6 @@
 package com.easylife.app.feature.budget
 
+import android.os.SystemClock
 import android.view.WindowManager
 import androidx.activity.compose.LocalActivity
 import androidx.biometric.BiometricManager
@@ -46,7 +47,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -92,19 +92,59 @@ fun CategoryIcon(c: CategoryEntity?, size: androidx.compose.ui.unit.Dp = 40.dp) 
     TintedIcon(c?.icon() ?: Icons.Rounded.Category, color, color.copy(alpha = 0.15f), size)
 }
 
+/** How many secure screens are showing. During a transition two overlap, so only the last one may clear the flag. */
+private var secureScreens = 0
+
 /** Budget screens can't be screenshotted or shown in recent apps (FLAG_SECURE). */
 @Composable
 fun SecureScreen() {
     val activity = LocalActivity.current
     DisposableEffect(activity) {
+        secureScreens++
         activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        onDispose { activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
+        onDispose {
+            secureScreens--
+            if (secureScreens <= 0) {
+                secureScreens = 0
+                activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            }
+        }
     }
 }
 
-/** Fingerprint / face / device PIN gate for Budget (Settings -> Lock Budget). Unlocked once per app session. */
+/**
+ * Fingerprint / face / device PIN gate for Budget (Settings -> Lock Budget). Stays open while the app is in use and
+ * locks again after a minute in the background (long enough for the camera or a file picker).
+ */
 object BudgetSession {
-    var unlocked = false
+    private const val GRACE_MS = 60_000L
+    private var leftAt = 0L
+
+    var unlocked by mutableStateOf(false)
+
+    fun onLeave() {
+        leftAt = SystemClock.elapsedRealtime()
+    }
+
+    fun onReturn() {
+        if (leftAt != 0L && SystemClock.elapsedRealtime() - leftAt > GRACE_MS) unlocked = false
+    }
+}
+
+/** Asks for the phone's fingerprint, face or PIN, then runs [onUnlocked]. Without a screen lock there is nothing to check. */
+fun askBudgetUnlock(activity: FragmentActivity, title: String, onUnlocked: () -> Unit) {
+    val authenticators = BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL
+    if (BiometricManager.from(activity).canAuthenticate(authenticators) != BiometricManager.BIOMETRIC_SUCCESS) {
+        BudgetSession.unlocked = true
+        onUnlocked()
+        return
+    }
+    BiometricPrompt(activity, androidx.core.content.ContextCompat.getMainExecutor(activity), object : BiometricPrompt.AuthenticationCallback() {
+        override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+            BudgetSession.unlocked = true
+            onUnlocked()
+        }
+    }).authenticate(BiometricPrompt.PromptInfo.Builder().setTitle(title).setAllowedAuthenticators(authenticators).build())
 }
 
 @Composable
@@ -114,33 +154,15 @@ fun BudgetLockGate(enabled: Boolean, content: @Composable () -> Unit) {
         content()
         return
     }
-    var unlocked by rememberSaveable { mutableStateOf(false) }
     val activity = LocalActivity.current as? FragmentActivity
     val reason = SBudget.unlockReason.t()
     fun prompt() {
-        val a = activity ?: return
-        val authenticators = BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL
-        if (BiometricManager.from(a).canAuthenticate(authenticators) != BiometricManager.BIOMETRIC_SUCCESS) {
-            // No lock screen set up: nothing to check against, so don't block the user.
-            BudgetSession.unlocked = true
-            unlocked = true
-            return
-        }
-        BiometricPrompt(a, androidx.core.content.ContextCompat.getMainExecutor(a), object : BiometricPrompt.AuthenticationCallback() {
-            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                BudgetSession.unlocked = true
-                unlocked = true
-            }
-        }).authenticate(BiometricPrompt.PromptInfo.Builder().setTitle(reason).setAllowedAuthenticators(authenticators).build())
+        askBudgetUnlock(activity ?: return, reason) {}
     }
     LaunchedEffect(Unit) { prompt() }
-    if (unlocked) {
-        content()
-    } else {
-        Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-            EmptyState(Icons.Rounded.Lock, SBudget.locked.t(), "")
-            BigButton(SBudget.unlock.t(), onClick = { prompt() })
-        }
+    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+        EmptyState(Icons.Rounded.Lock, SBudget.locked.t(), "")
+        BigButton(SBudget.unlock.t(), onClick = { prompt() })
     }
 }
 

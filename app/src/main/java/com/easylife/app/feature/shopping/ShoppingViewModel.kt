@@ -175,7 +175,7 @@ class ShoppingViewModel @Inject constructor(
     }
 
     fun logComparison() {
-        detail.value?.let { repo.logComparison(it.comparison.savingsVsAverage) }
+        detail.value?.takeIf { !it.list.isDemo }?.let { repo.logComparison(it.comparison.savingsVsAverage) }
     }
 
     fun shareText(items: List<ShoppingItemEntity>, lang: com.easylife.app.core.i18n.AppLanguage) = repo.shareText(items, lang)

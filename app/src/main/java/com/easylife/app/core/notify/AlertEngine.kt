@@ -35,6 +35,8 @@ class AlertEngine @Inject constructor(
     suspend fun run(now: LocalTime = LocalTime.now(), today: LocalDate = LocalDate.now()) {
         val p = prefs.current()
         if (!p.onboardingDone) return
+        // Nothing can be shown: don't use up the "shown once" keys, or the warnings would be lost for good.
+        if (!notifier.canNotify()) return
         if (Notifier.inQuietHours(now, p.quietStartHour, p.quietEndHour)) return
         val lang = p.language ?: AppLanguage.EN
 
@@ -65,7 +67,7 @@ class AlertEngine @Inject constructor(
                         )
                         else -> SNotify.crossedTitle.format(lang, limit) to SNotify.crossedBody.get(lang)
                     }
-                    if (notifier.show(Channel.LIMITS, key.hashCode(), title, body, "limits")) {
+                    if (notifier.show(Channel.LIMITS, key.hashCode(), title, body, "limits") && !bundle.meter.isDemo) {
                         impact.log(ImpactEvents.LIMIT_WARNING_SHOWN, "limits", detail = s.risk.name)
                     }
                 }
@@ -108,7 +110,7 @@ class AlertEngine @Inject constructor(
             val fee = bill.lateFee
             val body = if (fee != null) SNotify.billDueBody.format(lang, amount, Fmt.shortDate(due, lang), Fmt.rupees(fee, lang))
             else SNotify.billDueBodyNoFee.format(lang, amount, Fmt.shortDate(due, lang))
-            if (notifier.show(Channel.BILLS, key.hashCode(), title, body, "bills/${bill.id}")) {
+            if (notifier.show(Channel.BILLS, key.hashCode(), title, body, "bills/${bill.id}") && !bill.isDemo) {
                 impact.log(ImpactEvents.BILL_REMINDER_SHOWN, "bills")
             }
         }
@@ -117,9 +119,11 @@ class AlertEngine @Inject constructor(
     private suspend fun checkReminders(lang: AppLanguage, today: LocalDate) {
         for (r in documents.getOpenReminders()) {
             if (r.date != today && r.date != today.plusDays(1)) continue
-            val key = "reminder:${r.id}:${r.date}"
+            // Once the day before and once on the day itself.
+            val eve = r.date != today
+            val key = "reminder:${r.id}:${r.date}" + if (eve) ":eve" else ""
             if (prefs.markNotifiedOnce(key)) {
-                notifier.show(Channel.BILLS, key.hashCode(), SNotify.reminderTitle.format(lang, r.title), SNotify.reminderToday.get(lang), "today")
+                notifier.show(Channel.BILLS, key.hashCode(), SNotify.reminderTitle.format(lang, r.title), (if (eve) SNotify.reminderTomorrow else SNotify.reminderToday).get(lang), "today")
             }
         }
     }

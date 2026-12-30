@@ -38,6 +38,7 @@ import com.easylife.app.core.designsystem.icon
 import com.easylife.app.core.designsystem.title
 import com.easylife.app.core.i18n.AppLanguage
 import com.easylife.app.core.i18n.Fmt
+import com.easylife.app.core.i18n.SBudget
 import com.easylife.app.core.i18n.SCommon
 import com.easylife.app.core.i18n.SNav
 import com.easylife.app.core.i18n.Txt
@@ -81,7 +82,8 @@ class ModulesViewModel @Inject constructor(
                     if (due > 0) billsDue.format(lang, due) else noBillsDue.get(lang)
                 }
                 Module.BUDGET -> { lang ->
-                    if (spentThisMonth > 0) spent.format(lang, Fmt.rupees(spentThisMonth, lang)) else setUp.get(lang)
+                    if (p.biometricLockBudget && !com.easylife.app.feature.budget.BudgetSession.unlocked) SBudget.locked.get(lang)
+                    else if (spentThisMonth > 0) spent.format(lang, Fmt.rupees(spentThisMonth, lang)) else setUp.get(lang)
                 }
                 Module.URDU -> { lang -> urduReady.get(lang) }
                 Module.SHOPPING -> { lang -> shopReady.get(lang) }

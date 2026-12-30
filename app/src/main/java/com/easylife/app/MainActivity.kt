@@ -16,6 +16,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.easylife.app.core.designsystem.EasyLifeTheme
 import com.easylife.app.core.i18n.AppLanguage
 import com.easylife.app.core.i18n.LocalAppLanguage
+import com.easylife.app.feature.budget.BudgetSession
 import com.easylife.app.navigation.EasyLifeRoot
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -47,6 +48,16 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        BudgetSession.onReturn()
+    }
+
+    override fun onStop() {
+        BudgetSession.onLeave()
+        super.onStop()
     }
 
     override fun onNewIntent(intent: Intent) {

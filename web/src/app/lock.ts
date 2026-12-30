@@ -56,3 +56,15 @@ let unlockedUntil = 0
 /** Stay unlocked for 5 minutes, or until the page is reloaded. */
 export const isUnlocked = () => Date.now() < unlockedUntil
 export const markUnlocked = () => { unlockedUntil = Date.now() + 5 * 60_000 }
+
+/** Budget numbers shown outside Budget (Today, Modules) stay hidden while it is locked. */
+export const budgetHidden = (p: { budgetLock: boolean; budgetLockCredential: string | null }) => p.budgetLock && p.budgetLockCredential != null && !isUnlocked()
+
+/** Ask for the screen lock if Budget is locked now. True = go ahead. */
+export async function passBudgetLock(p: { budgetLock: boolean; budgetLockCredential: string | null }): Promise<boolean> {
+  if (!budgetHidden(p)) return true
+  // Nothing to check against in this browser: don't lock people out of their own data.
+  const ok = !(await lockSupported()) || (await verifyLock(p.budgetLockCredential!))
+  if (ok) markUnlocked()
+  return ok
+}

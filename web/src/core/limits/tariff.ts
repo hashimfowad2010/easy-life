@@ -173,9 +173,10 @@ export function evaluateProtected(history: MonthUsage[], threshold = 200, lookba
   const byMonthMap = new Map<string, MonthUsage>()
   for (const h of history) byMonthMap.set(h.month, h) // last wins, like groupBy { }.last()
   const byMonth = [...byMonthMap.values()].sort((a, b) => cmp(b.month, a.month))
-  const recent = byMonth.slice(0, lookback)
+  // Calendar months, not rows: with gaps in the history an old crossing must not count for longer than it does.
+  const latest = byMonth[0]?.month ?? null
+  const recent = latest == null ? [] : byMonth.filter((m) => m.month > ymAdd(latest, -lookback))
   const crossed = recent.filter((m) => m.units > threshold)
-  const latest = recent[0]?.month ?? null
   const isProtected = crossed.length > 0 ? false : recent.length < lookback ? null : true
   let canReturn: YearMonth | null = null
   if (crossed.length > 0) {
@@ -276,7 +277,8 @@ export function computeDashboard(input: DashboardInput, tariff: TariffCalculator
 
   const projected = status?.projectedAtPeriodEnd != null ? Math.ceil(status.projectedAtPeriodEnd - 1e-9) : null
   const limit = input.limitUnits
-  const estimateUnder = tariff.estimate(Math.min(projected ?? limit, limit), 'PROTECTED', input.billingModeOverride, input.calibrationMultiplier)
+  // A household that has lost protected status pays the higher rates under 200 units too: never promise it less.
+  const estimateUnder = tariff.estimate(Math.min(projected ?? limit, limit), category === 'NON_PROTECTED' ? 'NON_PROTECTED' : 'PROTECTED', input.billingModeOverride, input.calibrationMultiplier)
   const overUnits = projected != null && projected > limit ? projected : limit + 1
   const estimateOver = tariff.estimate(overUnits, category, input.billingModeOverride, input.calibrationMultiplier)
 

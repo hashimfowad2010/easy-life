@@ -23,6 +23,7 @@ object SCommon {
     val share = Txt("Share", "شیئر کریں")
     val copy = Txt("Copy", "کاپی کریں")
     val copied = Txt("Copied", "کاپی ہو گیا")
+    val open = Txt("Open", "کھولیں")
     val seeAll = Txt("See all", "سب دیکھیں")
     val more = Txt("More", "مزید")
     val loading = Txt("Working…", "کام ہو رہا ہے…")

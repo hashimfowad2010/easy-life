@@ -125,8 +125,9 @@ class LimitsViewModel @Inject constructor(
 
     /** Counts "action after a warning" (opened tips, added a reading) for the impact evidence. */
     fun actionAfterWarning(what: String) {
-        val risk = state.value.bundle?.dashboard?.status?.risk ?: return
-        if (risk != Risk.SAFE) impact.log(ImpactEvents.ACTION_AFTER_WARNING, "limits", detail = what)
+        val bundle = state.value.bundle ?: return
+        val risk = bundle.dashboard.status?.risk ?: return
+        if (risk != Risk.SAFE && !bundle.meter.isDemo) impact.log(ImpactEvents.ACTION_AFTER_WARNING, "limits", detail = what)
     }
 }
 

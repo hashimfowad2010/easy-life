@@ -26,7 +26,7 @@ object SLimits {
         "اسی رفتار سے %2\$s تک %1\$s یونٹ ہو جائیں گے۔ %4\$s سے کم رہنے کے لیے روزانہ %3\$s یونٹ تک رکھیں۔",
     )
     val headlineDanger = Txt(
-        "At this pace you'll reach %1\$s units by %2\$s and cross %4\$s around %5\$s. Keep to %3\$s units a day to stay protected.",
+        "At this pace you'll reach %1\$s units by %2\$s and cross %4\$s around %5\$s. Keep to %3\$s units a day to stay under %4\$s.",
         "اسی رفتار سے %2\$s تک %1\$s یونٹ ہو جائیں گے اور تقریباً %5\$s کو %4\$s پار ہو جائیں گے۔ بچنے کے لیے روزانہ %3\$s یونٹ تک رکھیں۔",
     )
     val headlineCrossed = Txt(

@@ -20,6 +20,22 @@ export function quantityOf(qty: number, unit: string | null | undefined): Quanti
   }
 }
 
+/** Java's String.hashCode as hex, so the app and the website give the same shop the same id. */
+export function hashHex(s: string): string {
+  let h = 0
+  for (let i = 0; i < s.length; i++) h = (Math.imul(31, h) + s.charCodeAt(i)) | 0
+  return (h >>> 0).toString(16)
+}
+
+/** Rules that keep shared prices honest: one shop is one shop, one device is one vote, old prices drop out. */
+export const CommunityPrices = {
+  MAX_AGE_MS: 90 * 86_400_000,
+  storeId: (name: string, area: string | null | undefined) => `local:${hashHex(`${name.trim().toLowerCase()}:${(area ?? '').trim().toLowerCase()}`)}`,
+  /** A device's newest report for an item at a shop replaces its older ones, so repeating a price adds no weight. */
+  reportId: (reporter: string, storeId: string, itemKey: string) => `c:${hashHex(`${reporter}|${storeId}|${itemKey}`)}`,
+  isFresh: (reportedAt: number, now: number) => reportedAt > now - 90 * 86_400_000,
+}
+
 export interface PricePoint {
   storeId: string
   itemKey: string

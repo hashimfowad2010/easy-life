@@ -1,6 +1,7 @@
 // Today: the most urgent things first (port of TodayScreen.kt / TodayViewModel.kt).
 import { useEffect, useMemo, useState } from 'react'
 import { router } from '../app/ai'
+import { budgetHidden } from '../app/lock'
 import { provenanceOf } from '../core/ai/router'
 import { nowLdt, todayLd } from '../core/time'
 import { clearDemo, loadDemo } from '../data/demo'
@@ -9,7 +10,7 @@ import { setReminderDone } from '../data/repo'
 import { act, useData } from '../data/store'
 import type { Provenance } from '../data/types'
 import { Fmt } from '../i18n/fmt'
-import { SImpact, SLimits, SNotify, SSettings, SToday } from '../i18n/appStrings'
+import { SBudget, SImpact, SLimits, SNotify, SSettings, SToday } from '../i18n/appStrings'
 import { SWeb } from '../i18n/webStrings'
 import { Button, Card, Page, SourceChip } from '../ui/components'
 import { useT } from '../ui/i18n'
@@ -127,6 +128,7 @@ function SimpleCard({ icon, mod, title, body, action, onAction, extra }: { icon:
 }
 
 function TodayCardView({ card }: { card: TodayCard }) {
+  const { prefs } = useData()
   const { t, lang } = useT()
   switch (card.kind) {
     case 'meter':
@@ -168,6 +170,7 @@ function TodayCardView({ card }: { card: TodayCard }) {
     case 'budget': {
       const name = catName(card.row.category, lang)
       const s = card.row.status
+      if (budgetHidden(prefs)) return <Card onClick={() => go('/budget')} mod="BUDGET"><b>{name}</b><p className="small" style={{ margin: '6px 0 0' }}>{t(SBudget.locked)}</p></Card>
       return (
         <Card onClick={() => go('/budget')} mod="BUDGET">
           <HBar label={name} value={Fmt.percent(s.limit <= 0 ? 0 : s.usedSoFar / s.limit, lang)} fraction={s.limit <= 0 ? 0 : s.usedSoFar / s.limit} risk={s.risk} />

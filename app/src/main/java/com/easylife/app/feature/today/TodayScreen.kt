@@ -123,11 +123,16 @@ fun TodayScreen(nav: NavHostController, onScan: () -> Unit, vm: TodayViewModel =
                     icon = { TintedIcon(Icons.Rounded.FactCheck, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer) },
                     title = SToday.reviewItems.t(card.count),
                     body = SToday.reviewBody.t(),
-                    action = null,
-                    onAction = {},
+                    action = com.easylife.app.core.i18n.SCommon.open.t(),
+                    onAction = { nav.navigate(com.easylife.app.navigation.ReviewInboxRoute) },
                 )
                 is TodayCard.Budget -> EasyCard(onClick = { nav.navigate(com.easylife.app.navigation.BudgetRoute) }) {
                     val name = if (lang == AppLanguage.UR) card.category.nameUr else card.category.nameEn
+                    if (s.prefs.biometricLockBudget && !com.easylife.app.feature.budget.BudgetSession.unlocked) {
+                        Text(name, style = MaterialTheme.typography.titleMedium)
+                        Text(com.easylife.app.core.i18n.SBudget.locked.t(), style = MaterialTheme.typography.bodySmall)
+                        return@EasyCard
+                    }
                     com.easylife.app.core.designsystem.HorizontalBar(
                         label = name,
                         valueText = Fmt.percent(card.status.fractionUsed, lang),

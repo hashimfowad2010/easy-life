@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import tariffJson from '@app-assets/config/tariffs.json'
 import { geminiAvailableInBuild } from '../../app/ai'
 import { downloadText, fileStamp, pickFiles } from '../../app/files'
-import { enrolLock, lockSupported } from '../../app/lock'
+import { enrolLock, lockSupported, passBudgetLock } from '../../app/lock'
 import { useInstall } from '../../app/pwa'
 import { submitFeedback } from '../../app/sync'
 import { firebaseConfigured } from '../../cloud/firebase'
@@ -141,11 +141,18 @@ function SettingsHome() {
 
   const setBudgetLock = async (on: boolean) => {
     if (!on) {
+      if (!(await passBudgetLock(p))) return
       set((x) => { x.budgetLock = false; x.budgetLockCredential = null })
       return
     }
     const id = await enrolLock(lang)
     if (id) set((x) => { x.budgetLock = true; x.budgetLockCredential = id })
+  }
+
+  const exportAll = async () => {
+    if (!(await passBudgetLock(p))) return
+    downloadText(`easy-life-data-${fileStamp()}.json`, exportJson(), 'application/json')
+    toast(t(SSettings.exported))
   }
 
   const restore = async () => {
@@ -243,7 +250,7 @@ function SettingsHome() {
       </Group>
 
       <Group title={t(SSettings.dataSection)}>
-        <Row icon="upload" title={t(SWeb.exportFile)} sub={t(SWeb.exportDataNote)} onClick={() => { downloadText(`easy-life-data-${fileStamp()}.json`, exportJson(), 'application/json'); toast(t(SSettings.exported)) }} />
+        <Row icon="upload" title={t(SWeb.exportFile)} sub={t(SWeb.exportDataNote)} onClick={() => void exportAll()} />
         <Row icon="download" title={t(SWeb.importBackup)} sub={t(SWeb.importBackupNote)} onClick={() => void restore()} />
         <Row icon="delete" title={t(SSettings.deleteData)} onClick={() => setConfirmDelete(true)} />
         <Row icon="shield" title={t(SSettings.privacy)} sub={t(SWeb.encryptedNote)} onClick={() => go('/settings/privacy')} />

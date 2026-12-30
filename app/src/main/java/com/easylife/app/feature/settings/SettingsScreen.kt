@@ -1,6 +1,7 @@
 package com.easylife.app.feature.settings
 
 import android.app.Activity
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -65,6 +66,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.fragment.app.FragmentActivity
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
@@ -88,10 +90,13 @@ import com.easylife.app.core.designsystem.supportsWallpaperColors
 import com.easylife.app.core.designsystem.title
 import com.easylife.app.core.i18n.AppLanguage
 import com.easylife.app.core.i18n.SAiConsent
+import com.easylife.app.core.i18n.SBudget
 import com.easylife.app.core.i18n.SCommon
 import com.easylife.app.core.i18n.SSettings
 import com.easylife.app.core.i18n.currentLanguage
 import com.easylife.app.core.i18n.t
+import com.easylife.app.feature.budget.BudgetSession
+import com.easylife.app.feature.budget.askBudgetUnlock
 import com.easylife.app.feature.onboarding.PakistanCities
 import com.easylife.app.navigation.DevToolsRoute
 import com.easylife.app.navigation.FeedbackRoute
@@ -119,6 +124,12 @@ fun SettingsScreen(nav: NavHostController, vm: SettingsViewModel = hiltViewModel
             val rows = runCatching { vm.export(uri) }.getOrNull()
             snackbar.showSnackbar(if (rows != null) "$exportedText ($rows)" else "—")
         }
+    }
+    // Switching the Budget lock off, or exporting everything, needs the same unlock as opening Budget.
+    val activity = LocalActivity.current as? FragmentActivity
+    val unlockReason = SBudget.unlockReason.t()
+    fun ifUnlocked(action: () -> Unit) {
+        if (!p.biometricLockBudget || BudgetSession.unlocked || activity == null) action() else askBudgetUnlock(activity, unlockReason, action)
     }
     if (busy) {
         LoadingBox()
@@ -185,12 +196,12 @@ fun SettingsScreen(nav: NavHostController, vm: SettingsViewModel = hiltViewModel
             )
             TranslationModelRow(s.model, onDownload = vm::downloadModel, onDelete = vm::deleteModel)
             SettingsNavRow(SSettings.notifications.t(), icon = Icons.Rounded.Notifications, onClick = { nav.navigate(NotificationSettingsRoute) })
-            SettingsSwitchRow(SSettings.budgetLock.t(), checked = p.biometricLockBudget, onCheckedChange = vm::setBiometric, icon = Icons.Rounded.Fingerprint)
+            SettingsSwitchRow(SSettings.budgetLock.t(), checked = p.biometricLockBudget, onCheckedChange = { on -> if (on) vm.setBiometric(true) else ifUnlocked { vm.setBiometric(false) } }, icon = Icons.Rounded.Fingerprint)
             SettingsNavRow(SSettings.city.t(), trailing = p.city + (p.pilotCode?.let { " · $it" } ?: ""), icon = Icons.Rounded.LocationCity, onClick = { editCity = true })
         }
 
         SettingsGroup(SSettings.dataSection.t()) {
-            SettingsNavRow(SSettings.exportData.t(), subtitle = SSettings.exportDataNote.t(), icon = Icons.Rounded.UploadFile, onClick = { exportLauncher.launch("easy-life-export.json") })
+            SettingsNavRow(SSettings.exportData.t(), subtitle = SSettings.exportDataNote.t(), icon = Icons.Rounded.UploadFile, onClick = { ifUnlocked { exportLauncher.launch("easy-life-export.json") } })
             SettingsNavRow(SSettings.deleteData.t(), icon = Icons.Rounded.DeleteForever, onClick = { confirmDelete = true })
             SettingsNavRow(SSettings.privacy.t(), icon = Icons.Rounded.Policy, onClick = { nav.navigate(PrivacyRoute) })
         }

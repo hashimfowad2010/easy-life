@@ -142,7 +142,7 @@ export const Pairing = {
       const cands = txs
         .filter((o) => o.debit && !o.excluded && !used.has(o.id) && Math.abs(o.amount - r.amount) < 0.01 && o.at <= r.at)
         .filter((o) => Math.trunc((r.at - o.at) / DAY_MS) <= windowDays)
-        .filter((o) => r.merchant == null || o.merchant == null || o.merchant.toLowerCase() === r.merchant.toLowerCase() || (o.counterparty ?? '').toLowerCase() === (r.counterparty ?? '').toLowerCase())
+        .filter((o) => r.merchant == null || o.merchant == null || o.merchant.toLowerCase() === r.merchant.toLowerCase() || (o.counterparty != null && r.counterparty != null && o.counterparty.toLowerCase() === r.counterparty.toLowerCase()))
       if (!cands.length) continue
       const original = cands.reduce((a, b) => (b.at > a.at ? b : a))
       out.push({ debitId: original.id, creditId: r.id, kind: 'REFUND' })
@@ -157,12 +157,13 @@ const keywordRules: [RegExp, string][] = [
   [/LESCO|IESCO|FESCO|GEPCO|MEPCO|PESCO|HESCO|SEPCO|QESCO|K-?ELECTRIC|SNGPL|SSGC|WASA/, 'bills'],
   [/PTCL|NAYATEL|STORM|JAZZ\s?(PACKAGE|LOAD)|ZONG|TELENOR|UFONE|MOBILINK|INTERNET|BROADBAND/, 'mobile'],
   [/PSO|SHELL|TOTAL\s?PARCO|ATTOCK|HASCOL|FUEL|PETROL|CAREEM|UBER|INDRIVE|BYKEA|YANGO|METRO\s?BUS/, 'transport'],
-  [/SCHOOL|COLLEGE|UNIVERSITY|ACADEMY|BEACONHOUSE|TUITION|BOOK/, 'education'],
-  [/PHARMA|PHARMACY|HOSPITAL|CLINIC|MEDICAL|LAB\b|CHUGHTAI|SHAUKAT/, 'health'],
-  [/AL-?FATAH|NAHEED|IMTIAZ|METRO|CARREFOUR|HYPERSTAR|GROCER|MART|SUPERSTORE|KARYANA|DALDA/, 'groceries'],
-  [/DARAZ|KHAADI|SAPPHIRE|OUTFITTERS|BATA|SERVIS|GUL\s?AHMED|J\.\s?JUNAID/, 'shopping'],
+  [/SCHOOL|COLLEGE|UNIVERSITY|ACADEMY|BEACONHOUSE|TUITION|\bBOOKS?\b|\bBOOK\s?(SHOP|STORE)/, 'education'],
+  // Before health: the hospital's charity is a donation, not a medical bill.
   [/EDHI|SHAUKAT\s?KHANUM|ZAKAT|SADQA|CHARITY|AKHUWAT|MOSQUE|MASJID/, 'charity'],
-  [/RENT|LANDLORD/, 'rent'],
+  [/PHARMA|PHARMACY|HOSPITAL|CLINIC|MEDICAL|\bLABS?\b|CHUGHTAI|SHAUKAT/, 'health'],
+  [/AL-?FATAH|NAHEED|IMTIAZ|METRO|CARREFOUR|HYPERSTAR|GROCER|(?<!S)MART\b|SUPERSTORE|KARYANA|DALDA/, 'groceries'],
+  [/DARAZ|KHAADI|SAPPHIRE|OUTFITTERS|BATA|SERVIS|GUL\s?AHMED|J\.\s?JUNAID/, 'shopping'],
+  [/\bRENT\b|LANDLORD/, 'rent'],
   [/SALARY|PAYROLL/, 'income'],
 ]
 
@@ -225,9 +226,18 @@ export function dedupeKey(amount: number, debit: boolean, at: LDT, reference: st
   return `t:${debit ? 'D' : 'C'}:${amount.toFixed(2)}:${Math.floor(at / 1000 / 300)}`
 }
 
+/** Both name a shop or person and the names have nothing in common ("KFC" and "AL-FATAH"; not "DARAZ PK" and "Daraz.pk"). */
+function differentParty(a: Tx, b: Tx): boolean {
+  const name = (t: Tx) => (t.merchant ?? t.counterparty ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+  const [x, y] = [name(a), name(b)]
+  return x !== '' && y !== '' && !x.includes(y) && !y.includes(x) && x.slice(0, 4) !== y.slice(0, 4)
+}
+
 export function isDuplicate(a: Tx, b: Tx): boolean {
   if (Math.abs(a.amount - b.amount) >= 0.01 || a.debit !== b.debit) return false
   if (a.referenceId && b.referenceId) return a.referenceId.toLowerCase() === b.referenceId.toLowerCase()
+  // Two different shops that charged the same amount are two payments, even when pasted together without a time.
+  if (differentParty(a, b)) return false
   return Math.abs(a.at - b.at) <= 300_000
 }
 
@@ -268,6 +278,8 @@ export function parseCsvStatement(csv: string): CsvRow[] {
   const debitCol = col('DEBIT', 'WITHDRAW')
   const creditCol = col('CREDIT', 'DEPOSIT')
   const amountCol = col('AMOUNT')
+  // One amount column plus a "DR/CR" or "Type" column that says which way the money went.
+  const typeCol = header.findIndex((h) => /^(?:DR\s*\/\s*CR|CR\s*\/\s*DR|D\/C|C\/D|(?:TRANSACTION\s+)?TYPE)$/.test(h))
   const out: CsvRow[] = []
   for (const line of ls.slice(headerIdx + 1)) {
     const cells = splitCsv(line)
@@ -286,7 +298,7 @@ export function parseCsvStatement(csv: string): CsvRow[] {
     else if (credit != null && credit > 0) out.push({ date, description: desc, amount: credit, debit: false })
     else if (amountCol >= 0) {
       const a = num(amountCol)
-      if (a != null && a !== 0) out.push({ date, description: desc, amount: Math.abs(a), debit: a < 0 })
+      if (a != null && a !== 0) out.push({ date, description: desc, amount: Math.abs(a), debit: a < 0 || /^(?:DR?|DEBIT|WITHDRAWAL)\.?$/i.test((cells[typeCol] ?? '').trim()) })
     }
   }
   return out

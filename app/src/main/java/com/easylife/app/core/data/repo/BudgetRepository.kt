@@ -155,7 +155,8 @@ class BudgetRepository @Inject constructor(
         val key = Dedupe.key(amount, debit, at, parsed.referenceId)
         val similar = dao.findSimilar(amount, if (debit) "DEBIT" else "CREDIT", at.minusSeconds(600), at.plusSeconds(600))
         val candidate = Tx(0, at, amount, debit, parsed.counterparty, parsed.merchant, parsed.channel ?: "other", account?.id, "other", false, parsed.isRefund == true, parsed.referenceId)
-        if (dao.findByDedupeKey(key) != null || similar.any { Dedupe.isDuplicate(it.toTx(), candidate) }) {
+        // Without a reference the key is only amount + 5 minutes, so the closer look in isDuplicate decides.
+        if ((key.startsWith("ref:") && dao.findByDedupeKey(key) != null) || similar.any { Dedupe.isDuplicate(it.toTx(), candidate) }) {
             rawId?.let { id -> dao.getRaw(id)?.let { dao.updateRaw(it.copy(status = "DUPLICATE")) } }
             return IngestResult.DUPLICATE
         }
@@ -273,7 +274,7 @@ class BudgetRepository @Inject constructor(
 
     suspend fun setExcluded(ids: List<Long>, excluded: Boolean, reason: String = "USER") {
         dao.setExcluded(ids, excluded, if (excluded) reason else null, null)
-        if (excluded) ids.forEach { _ -> impact.log(ImpactEvents.TX_EXCLUDED, "budget") }
+        if (excluded) ids.forEach { id -> if (dao.getTransaction(id)?.isDemo == false) impact.log(ImpactEvents.TX_EXCLUDED, "budget") }
     }
 
     /** "Exclude similar…": a rule for the future, optionally applied to past transactions. Returns how many changed. */

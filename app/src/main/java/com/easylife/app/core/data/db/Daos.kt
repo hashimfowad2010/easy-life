@@ -25,9 +25,6 @@ interface MeterDao {
     @Query("SELECT * FROM meters ORDER BY id")
     suspend fun getMeters(): List<MeterEntity>
 
-    @Query("SELECT * FROM meters WHERE referenceNo = :ref LIMIT 1")
-    suspend fun findByReference(ref: String): MeterEntity?
-
     @Insert
     suspend fun insertMeter(meter: MeterEntity): Long
 
@@ -144,9 +141,9 @@ interface BillDao {
 
     @Query(
         "SELECT * FROM bills WHERE billType = :type AND provider IS :provider AND billingMonth IS :month " +
-            "AND billingMonth IS NOT NULL LIMIT 1",
+            "AND billingMonth IS NOT NULL ORDER BY id",
     )
-    suspend fun findSame(type: String, provider: String?, month: String?): BillEntity?
+    suspend fun findSame(type: String, provider: String?, month: String?): List<BillEntity>
 
     @Insert
     suspend fun insert(bill: BillEntity): Long

@@ -133,7 +133,18 @@ object BillParser {
                 confidence = 0.0,
                 uncertainFields = emptyList(),
             )
-            return result.copy(confidence = confidence(result), uncertainFields = uncertain.distinct())
+            val confidence = confidence(result)
+            // Essentials that could not be read, or dates in the wrong order, are highlighted too, not left quietly blank.
+            if (dates[DField.DUE] == null) uncertain += "dueDate"
+            if (within == null) uncertain += "amountWithinDue"
+            if (electricity) {
+                if (units == null) uncertain += "unitsConsumed"
+                if (present == null) uncertain += "presentReading"
+                if (dates[DField.READING] == null) uncertain += "readingDate"
+            }
+            val issued = dates[DField.ISSUE]
+            if (issued != null && dates[DField.DUE]?.isBefore(issued) == true) uncertain += listOf("issueDate", "dueDate")
+            return result.copy(confidence = confidence, uncertainFields = uncertain.distinct())
         }
 
         private fun confidence(r: BillExtractResult): Double {
@@ -300,7 +311,11 @@ object BillParser {
                     if (after == null) { after = pair.second; uncertain += "amountAfterDue" }
                 }
             }
-            if (within != null && after != null && after < within) uncertain += listOf("amountWithinDue", "amountAfterDue")
+            if (within != null && after != null && after < within) {
+                uncertain += listOf("amountWithinDue", "amountAfterDue")
+                // Paying late never costs less: the printed surcharge gives the right figure when it was read.
+                if (lps != null && lps < within) after = within + lps
+            }
             return within to after
         }
 

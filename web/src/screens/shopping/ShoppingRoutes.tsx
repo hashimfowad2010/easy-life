@@ -7,9 +7,9 @@ import { shareOrCopy } from '../../app/files'
 import { syncCommunity } from '../../app/sync'
 import { firebaseConfigured } from '../../cloud/firebase'
 import { parseShoppingList } from '../../core/parse/shoppingList'
-import { compareBasket, quantityOf, type BasketComparison, type Dimension, type ItemOption, type StorePlan } from '../../core/shopping/priceMath'
+import { CommunityPrices, compareBasket, quantityOf, type BasketComparison, type Dimension, type ItemOption, type StorePlan } from '../../core/shopping/priceMath'
 import { canListen, listen } from '../../core/speech'
-import { ldtDate, todayLd } from '../../core/time'
+import { ldtDate, nowLdt, todayLd } from '../../core/time'
 import { budgetRows } from '../../data/derived'
 import { addItems, createList, deleteItem, deleteList, ImpactEvents, logImpact, setManualPrice, shareText } from '../../data/repo'
 import { act, useData } from '../../data/store'
@@ -65,7 +65,7 @@ function listDetail(d: AppData, listId: number): ListDetail {
   const items = d.items.filter((i) => i.listId === listId).sort((a, b) => a.sortOrder - b.sortOrder)
   const open = items.filter((i) => !i.checked && i.itemKey)
   const keys = new Set(items.map((i) => i.itemKey).filter((k): k is string => !!k))
-  const prices = d.prices.filter((p) => keys.has(p.itemKey))
+  const prices = d.prices.filter((p) => keys.has(p.itemKey) && CommunityPrices.isFresh(p.reportedAt, nowLdt()))
   const comparison = compareBasket(
     open.map((i) => ({ itemKey: i.itemKey!, quantity: quantityOf(i.qty, i.unit) })),
     prices.map((p) => ({ storeId: p.storeId, itemKey: p.itemKey, pricePkr: p.pricePkr, packSize: p.packSize, unit: p.unit, reportedAt: p.reportedAt })),
@@ -332,12 +332,13 @@ function Compare({ id }: { id: number }) {
   useEffect(() => {
     if (!detail || logged.current) return
     logged.current = true
+    if (list?.isDemo) return
     const savings = detail.comparison.savingsVsAverage
     act((x) => {
       logImpact(x, ImpactEvents.SHOPPING_COMPARED, 'shopping')
       if (savings > 0) logImpact(x, ImpactEvents.SHOPPING_SAVINGS, 'shopping', savings)
     })
-  }, [detail])
+  }, [detail, list])
   if (!list || !detail) return <NotFound />
   const c = detail.comparison
   const open = detail.items.filter((i) => !i.checked && i.itemKey)

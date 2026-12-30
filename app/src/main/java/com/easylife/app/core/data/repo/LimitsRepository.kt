@@ -23,6 +23,7 @@ import com.easylife.app.core.limits.MeterDashboard
 import com.easylife.app.core.limits.MeterDashboardCalculator
 import com.easylife.app.core.limits.MonthUsage
 import com.easylife.app.core.limits.Observation
+import com.easylife.app.core.limits.RefNo
 import com.easylife.app.core.limits.TariffCalculator
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -141,15 +142,16 @@ class LimitsRepository @Inject constructor(
     ): Long {
         // Demo data never touches a real meter, and real bills never attach to a demo meter.
         val sameKind = meterDao.getMeters().filter { it.isDemo == isDemo }
-        val existing = referenceNo?.let { meterDao.findByReference(it) }?.takeIf { it.isDemo == isDemo } ?: sameKind.firstOrNull()
-        val base = existing ?: MeterEntity(name = "Home", provider = provider ?: "LESCO", referenceNo = referenceNo, isDemo = isDemo)
+        // A different reference number is a second meter: it must not overwrite the first one.
+        val existing = RefNo.pick(sameKind, referenceNo) { it.referenceNo }
+        val base = existing ?: MeterEntity(name = if (sameKind.isEmpty()) "Home" else "Home ${sameKind.size + 1}", provider = provider ?: "LESCO", referenceNo = referenceNo, isDemo = isDemo)
         val newer = readingDate != null && (base.cycleStartDate == null || !readingDate.isBefore(base.cycleStartDate))
         if (existing != null && newer && !isDemo && unitsConsumed != null) logCycleOutcome(existing, unitsConsumed)
         val updated = base.copy(
             provider = provider ?: base.provider,
             referenceNo = referenceNo ?: base.referenceNo,
             cycleStartDate = if (newer) readingDate else base.cycleStartDate,
-            cycleStartReading = if (newer) presentReading ?: base.cycleStartReading else base.cycleStartReading,
+            cycleStartReading = if (newer) RefNo.cycleStartReading(presentReading, readingDate == base.cycleStartDate, base.cycleStartReading) else base.cycleStartReading,
             expectedReadingDate = if (newer) readingDate?.plusMonths(1) else base.expectedReadingDate,
         )
         val id = saveMeter(updated)
@@ -183,15 +185,16 @@ class LimitsRepository @Inject constructor(
 
     fun customStatus(limit: CustomLimitEntity, entries: List<CustomLimitEntryEntity>, now: LocalDateTime = LocalDateTime.now()): LimitStatus {
         // Rolling periods: the current period is the one containing today.
+        val days = limit.periodDays.coerceAtLeast(1).toLong()
         var start = limit.periodStart
-        while (!start.plusDays(limit.periodDays.toLong()).isAfter(now.toLocalDate())) start = start.plusDays(limit.periodDays.toLong())
+        while (!start.plusDays(days).isAfter(now.toLocalDate())) start = start.plusDays(days)
         val mode = LimitMode.valueOf(limit.mode)
         return LimitEngine.evaluate(
             LimitInput(
                 limit = limit.limitValue,
                 buffer = limit.buffer,
                 periodStart = start,
-                periodEnd = start.plusDays(limit.periodDays.toLong() - 1),
+                periodEnd = start.plusDays(days - 1),
                 mode = mode,
                 baseline = if (mode == LimitMode.CUMULATIVE_READING) entries.filter { it.at.toLocal().toLocalDate() < start }.maxByOrNull { it.at }?.value ?: limit.baseline else null,
                 observations = entries.map { Observation(it.at.toLocal(), it.value, it.id) },

@@ -6,6 +6,7 @@ import com.easylife.app.core.data.db.BillDao
 import com.easylife.app.core.data.db.BillEntity
 import com.easylife.app.core.impact.ImpactEvents
 import com.easylife.app.core.impact.ImpactTracker
+import com.easylife.app.core.limits.RefNo
 import kotlinx.coroutines.flow.Flow
 import java.time.Instant
 import java.time.LocalDate
@@ -46,7 +47,8 @@ class BillsRepository @Inject constructor(
 
     /**
      * Save a confirmed bill. Electricity bills also update the meter in Limits (new cycle + history).
-     * Returns the bill id. If the same provider+month already exists it is updated instead of duplicated.
+     * Returns the bill id. If the same bill (provider + month, and not a different reference number) already exists
+     * it is updated instead of duplicated.
      */
     suspend fun saveConfirmed(extract: BillExtractResult, source: String, ocrText: String?, isDemo: Boolean = false): Long {
         val month = extract.billingMonth?.let { runCatching { YearMonth.parse(it) }.getOrNull() }
@@ -89,9 +91,10 @@ class BillsRepository @Inject constructor(
             meterId = meterId,
             isDemo = isDemo,
         )
-        val existing = dao.findSame(entity.billType, entity.provider, entity.billingMonth)?.takeIf { it.isDemo == isDemo }
+        val sameMonth = dao.findSame(entity.billType, entity.provider, entity.billingMonth).filter { it.isDemo == isDemo }
+        val existing = RefNo.pick(sameMonth, entity.referenceNo) { it.referenceNo }
         return if (existing != null) {
-            dao.update(entity.copy(id = existing.id, status = existing.status, paidAt = existing.paidAt, paidVia = existing.paidVia, createdAt = existing.createdAt))
+            dao.update(entity.copy(id = existing.id, status = existing.status, paidAt = existing.paidAt, paidVia = existing.paidVia, paidTransactionId = existing.paidTransactionId, createdAt = existing.createdAt))
             existing.id
         } else {
             dao.insert(entity)
@@ -105,7 +108,8 @@ class BillsRepository @Inject constructor(
         val now = Instant.now()
         dao.update(bill.copy(status = "PAID", paidAt = now, paidVia = via, paidTransactionId = transactionId))
         val due = bill.dueDate
-        if (due != null && !LocalDate.now().isAfter(due)) {
+        // Demo bills never count as impact.
+        if (due != null && !LocalDate.now().isAfter(due) && !bill.isDemo) {
             impact.log(ImpactEvents.BILL_PAID_BEFORE_DUE, "bills")
             bill.lateFee?.let { impact.log(ImpactEvents.LATE_FEE_AVOIDED, "bills", it) }
         }

@@ -56,8 +56,9 @@ const decimalOnly = (s: string, max: number) => s.replace(/[^\d.]/g, '').slice(0
 
 /** Counts "action after a warning" (opened tips, added a reading) for the impact evidence. */
 function actionAfterWarning(what: string) {
-  const risk = selectedBundle(getState())?.dashboard.status?.risk
-  if (risk && risk !== 'SAFE') act((d) => logImpact(d, ImpactEvents.ACTION_AFTER_WARNING, 'limits', null, what))
+  const b = selectedBundle(getState())
+  const risk = b?.dashboard.status?.risk
+  if (risk && risk !== 'SAFE' && !b.meter.isDemo) act((d) => logImpact(d, ImpactEvents.ACTION_AFTER_WARNING, 'limits', null, what))
 }
 
 // ------------------------------------------------------------------ dashboard

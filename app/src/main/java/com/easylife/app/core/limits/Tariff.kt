@@ -192,13 +192,14 @@ data class ProtectedStatus(
 object ProtectedStatusEvaluator {
     /**
      * Protected if each of the last [lookback] billing months used <= [threshold] units.
-     * [history] can be in any order and may contain gaps; the most recent [lookback] months are used.
+     * [history] can be in any order and may contain gaps; the [lookback] calendar months up to the latest bill are used.
      */
     fun evaluate(history: List<MonthUsage>, threshold: Int = 200, lookback: Int = 6): ProtectedStatus {
         val byMonth = history.groupBy { it.month }.map { (_, v) -> v.last() }.sortedByDescending { it.month }
-        val recent = byMonth.take(lookback)
+        // Calendar months, not rows: with gaps in the history an old crossing must not count for longer than it does.
+        val latest = byMonth.firstOrNull()?.month
+        val recent = byMonth.filter { it.month.isAfter(latest!!.minusMonths(lookback.toLong())) }
         val crossed = recent.filter { it.units > threshold }
-        val latest = recent.firstOrNull()?.month
         val isProtected = when {
             crossed.isNotEmpty() -> false
             recent.size < lookback -> null

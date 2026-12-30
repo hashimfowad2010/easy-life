@@ -128,7 +128,17 @@ class Extraction {
       confidence: 0,
       uncertainFields: [],
     }
-    return { ...result, confidence: this.confidence(result), uncertainFields: [...new Set(this.uncertain)] }
+    const confidence = this.confidence(result)
+    // Essentials that could not be read, or dates in the wrong order, are highlighted too, not left quietly blank.
+    if (result.dueDate == null) this.uncertain.push('dueDate')
+    if (within == null) this.uncertain.push('amountWithinDue')
+    if (this.electricity) {
+      if (units == null) this.uncertain.push('unitsConsumed')
+      if (present == null) this.uncertain.push('presentReading')
+      if (result.readingDate == null) this.uncertain.push('readingDate')
+    }
+    if (result.issueDate != null && result.dueDate != null && result.dueDate < result.issueDate) this.uncertain.push('issueDate', 'dueDate')
+    return { ...result, confidence, uncertainFields: [...new Set(this.uncertain)] }
   }
 
   confidence(r: BillExtractResult): number {
@@ -308,7 +318,11 @@ class Extraction {
         }
       }
     }
-    if (within != null && after != null && after < within) this.uncertain.push('amountWithinDue', 'amountAfterDue')
+    if (within != null && after != null && after < within) {
+      this.uncertain.push('amountWithinDue', 'amountAfterDue')
+      // Paying late never costs less: the printed surcharge gives the right figure when it was read.
+      if (lps != null && lps < within) after = within + lps
+    }
     return [within, after]
   }
 

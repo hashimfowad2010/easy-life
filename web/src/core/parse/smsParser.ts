@@ -1,6 +1,7 @@
 // Bank / wallet SMS -> transaction, fully on the device. Port of core/parse/SmsParser.kt.
 // Pipeline: OTP/security filter (discard, never stored) -> transaction templates -> promo filter -> unknown (review).
 import type { SmsParseResult } from '../ai/schemas'
+import { westernDigits } from '../ai/masker'
 import { atTime, ldtDate, type LDT } from '../time'
 import { Dates, allMatches, g, mStart } from './textTools'
 
@@ -19,13 +20,32 @@ const securityPatterns = [
   /\bone[\s-]?time\b/i,
   /\b(?:verification|verify|authentication|activation|security|confirmation|login|sign[\s-]?in)\s+(?:code|attempt|request|key)\b/i,
   /\b(?:do\s*not|don'?t|never)\s+share\b/i,
-  /\bcode\s+(?:is|:)\s*\d{4,8}\b/i,
+  /(?<!\b(?:branch|till|merchant|store|bank|area|postal|promo)\s)\bcode\s*(?:is\s*:?|[:=-])?\s*\d{4,8}\b/i,
   /\b\d{4,8}\s+is\s+your\b/i,
+  // Codes sent without the word "OTP": "Use 493021 to complete...", "118204 to confirm".
+  /\b(?:use|enter|type|quote)\s+(?:the\s+)?\d{4,8}\b(?!\s*(?:PKR|Rs))/i,
+  /\b\d{4,8}\s+to\s+(?:authori[sz]e|verify|confirm|complete|approve|log\s?in|sign\s?in|activate)\b/i,
+  /کوڈ[^0-9]{0,20}[0-9]{4,8}|(?<![0-9])[0-9]{4,8}[^0-9]{0,12}کوڈ/,
   /\b(?:device|new device)\s+(?:registration|linked|login)\b/i,
   /(?:او\s*ٹی\s*پی|پاس\s*ورڈ|خفیہ\s*کوڈ|کوڈ\s*کسی)/,
 ]
 
-export const isSecurityMessage = (body: string) => securityPatterns.some((p) => p.test(body))
+/** "Never share your OTP, PIN or password with anyone." at the end of ordinary bank alerts. */
+const safetyAdvice = /[^.!\n]*\b(?:do\s*not|don'?t|never)\s+share\b[^.!\n]*(?:[.!\n]|$)/gi
+const finishedTransaction = /\b(?:debited|credited|received|withdrawn|deducted)\b/i
+const mayCarryCode = /\b(?:code|use|enter|will\s+be|to\s+(?:confirm|verify|complete|approve|authori[sz]e))\b/i
+
+/**
+ * OTPs, PINs, passwords and login alerts: dropped before anything else. A finished transaction that only ends with
+ * the bank's "never share your PIN" advice is not one of them; if anything else looks like a code, it is dropped.
+ */
+export function isSecurityMessage(raw: string): boolean {
+  const body = westernDigits(raw)
+  if (!securityPatterns.some((p) => p.test(body))) return false
+  const rest = body.replace(safetyAdvice, ' ')
+  const onlyAdvice = rest !== body && finishedTransaction.test(rest) && /\b(?:PKR|Rs)\b/i.test(rest) && !mayCarryCode.test(rest) && !securityPatterns.some((p) => p.test(rest))
+  return !onlyAdvice
+}
 
 const promoPatterns = [
   /\b(?:offer|discount|win|winner|lucky\s+draw|apply\s+now|avail|limited\s+time|sale|promo|congratulations|pre-?approved|upgrade|download|install)\b/i,

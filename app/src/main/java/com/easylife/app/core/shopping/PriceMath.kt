@@ -31,6 +31,20 @@ data class PricePoint(
     val reportedAt: Instant,
 )
 
+/** Rules that keep shared prices honest: one shop is one shop, one phone is one vote, old prices drop out. */
+object CommunityPrices {
+    const val MAX_AGE_DAYS = 90L
+
+    /** The same shop typed on different phones gets the same id. */
+    fun storeId(name: String, area: String?): String =
+        "local:" + (name.trim().lowercase() + ":" + (area ?: "").trim().lowercase()).hashCode().toString(16)
+
+    /** A phone's newest report for an item at a shop replaces its older ones, so repeating a price adds no weight. */
+    fun reportId(reporter: String, storeId: String, itemKey: String): String = "c:" + "$reporter|$storeId|$itemKey".hashCode().toString(16)
+
+    fun isFresh(reportedAt: Instant, now: Instant = Instant.now()): Boolean = reportedAt.isAfter(now.minusSeconds(MAX_AGE_DAYS * 86_400))
+}
+
 /** Price per base unit (Rs/kg, Rs/litre, Rs/piece or Rs/pack). */
 fun PricePoint.unitPrice(): Pair<Double, Dimension>? {
     val q = Quantity.of(packSize, unit)

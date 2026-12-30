@@ -1,5 +1,6 @@
 package com.easylife.app.core.parse
 
+import com.easylife.app.core.ai.Masker
 import com.easylife.app.core.ai.schema.SmsParseResult
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -27,14 +28,35 @@ object SmsParser {
         Regex("""\bone[\s-]?time\b""", RegexOption.IGNORE_CASE),
         Regex("""\b(?:verification|verify|authentication|activation|security|confirmation|login|sign[\s-]?in)\s+(?:code|attempt|request|key)\b""", RegexOption.IGNORE_CASE),
         Regex("""\b(?:do\s*not|don'?t|never)\s+share\b""", RegexOption.IGNORE_CASE),
-        Regex("""\bcode\s+(?:is|:)\s*\d{4,8}\b""", RegexOption.IGNORE_CASE),
+        Regex("""(?<!\b(?:branch|till|merchant|store|bank|area|postal|promo)\s)\bcode\s*(?:is\s*:?|[:=-])?\s*\d{4,8}\b""", RegexOption.IGNORE_CASE),
+        // Codes sent without the word "OTP": "Use 493021 to complete...", "118204 to confirm".
+        Regex("""\b(?:use|enter|type|quote)\s+(?:the\s+)?\d{4,8}\b(?!\s*(?:PKR|Rs))""", RegexOption.IGNORE_CASE),
+        Regex("""\b\d{4,8}\s+to\s+(?:authori[sz]e|verify|confirm|complete|approve|log\s?in|sign\s?in|activate)\b""", RegexOption.IGNORE_CASE),
+        Regex("""کوڈ[^0-9]{0,20}[0-9]{4,8}|(?<![0-9])[0-9]{4,8}[^0-9]{0,12}کوڈ"""),
         Regex("""\b\d{4,8}\s+is\s+your\b""", RegexOption.IGNORE_CASE),
         Regex("""\b(?:device|new device)\s+(?:registration|linked|login)\b""", RegexOption.IGNORE_CASE),
         Regex("""(?:او\s*ٹی\s*پی|پاس\s*ورڈ|خفیہ\s*کوڈ|کوڈ\s*کسی)"""),
     )
 
-    /** True for OTPs, PINs, passwords and login alerts. Such messages are dropped before anything else. */
-    fun isSecurityMessage(body: String): Boolean = securityPatterns.any { it.containsMatchIn(body) }
+    /** "Never share your OTP, PIN or password with anyone." at the end of ordinary bank alerts. */
+    private val safetyAdvice = Regex("""[^.!\n]*\b(?:do\s*not|don'?t|never)\s+share\b[^.!\n]*(?:[.!\n]|$)""", RegexOption.IGNORE_CASE)
+    private val finishedTransaction = Regex("""\b(?:debited|credited|received|withdrawn|deducted)\b""", RegexOption.IGNORE_CASE)
+    private val moneyWord = Regex("""\b(?:PKR|Rs)\b""", RegexOption.IGNORE_CASE)
+    private val mayCarryCode = Regex("""\b(?:code|use|enter|will\s+be|to\s+(?:confirm|verify|complete|approve|authori[sz]e))\b""", RegexOption.IGNORE_CASE)
+
+    /**
+     * True for OTPs, PINs, passwords and login alerts. Such messages are dropped before anything else. A finished
+     * transaction that only ends with the bank's "never share your PIN" advice is not one of them; if anything else
+     * looks like a code, it is dropped.
+     */
+    fun isSecurityMessage(body: String): Boolean {
+        val text = Masker.westernDigits(body)
+        if (securityPatterns.none { it.containsMatchIn(text) }) return false
+        val rest = safetyAdvice.replace(text, " ")
+        val onlyAdvice = rest != text && finishedTransaction.containsMatchIn(rest) && moneyWord.containsMatchIn(rest) &&
+            !mayCarryCode.containsMatchIn(rest) && securityPatterns.none { it.containsMatchIn(rest) }
+        return !onlyAdvice
+    }
 
     // ---------------------------------------------------------------- 2. promo
 

@@ -153,6 +153,7 @@ export const SCommon = {
   share: T("Share", "شیئر کریں"),
   copy: T("Copy", "کاپی کریں"),
   copied: T("Copied", "کاپی ہو گیا"),
+  open: T("Open", "کھولیں"),
   seeAll: T("See all", "سب دیکھیں"),
   more: T("More", "مزید"),
   loading: T("Working…", "کام ہو رہا ہے…"),
@@ -302,7 +303,7 @@ export const SLimits = {
   riskCrossed: T("Limit crossed", "حد پار ہو گئی"),
   headlineSafe: T("At this pace you'll use about %1$s units by %2$s — under %3$s.", "اسی رفتار سے %2$s تک تقریباً %1$s یونٹ ہوں گے — %3$s سے کم۔"),
   headlineWatch: T("At this pace you'll reach %1$s units by %2$s. Keep to %3$s units a day to stay under %4$s.", "اسی رفتار سے %2$s تک %1$s یونٹ ہو جائیں گے۔ %4$s سے کم رہنے کے لیے روزانہ %3$s یونٹ تک رکھیں۔"),
-  headlineDanger: T("At this pace you'll reach %1$s units by %2$s and cross %4$s around %5$s. Keep to %3$s units a day to stay protected.", "اسی رفتار سے %2$s تک %1$s یونٹ ہو جائیں گے اور تقریباً %5$s کو %4$s پار ہو جائیں گے۔ بچنے کے لیے روزانہ %3$s یونٹ تک رکھیں۔"),
+  headlineDanger: T("At this pace you'll reach %1$s units by %2$s and cross %4$s around %5$s. Keep to %3$s units a day to stay under %4$s.", "اسی رفتار سے %2$s تک %1$s یونٹ ہو جائیں گے اور تقریباً %5$s کو %4$s پار ہو جائیں گے۔ بچنے کے لیے روزانہ %3$s یونٹ تک رکھیں۔"),
   headlineCrossed: T("You have used %1$s units this cycle — more than %2$s.", "اس مہینے %1$s یونٹ استعمال ہو چکے ہیں — %2$s سے زیادہ۔"),
   dailyAllowance: T("Daily allowance", "روزانہ کی حد"),
   allowanceValue: T("≤ %1$s / day", "روزانہ %1$s تک"),
@@ -523,7 +524,7 @@ export const SNotify = {
   watchTitle: T("Electricity: getting close", "بجلی: حد قریب ہے"),
   watchBody: T("At this pace you'll reach %1$s units by %2$s. Keep to %3$s units a day to stay under %4$s.", "اسی رفتار سے %2$s تک %1$s یونٹ ہو جائیں گے۔ %4$s سے کم رہنے کے لیے روزانہ %3$s یونٹ تک رکھیں۔"),
   dangerTitle: T("Warning: you may cross %1$s units", "خبردار: %1$s یونٹ پار ہو سکتے ہیں"),
-  dangerBody: T("At this pace you'll cross %1$s units around %2$s. Keep to %3$s units a day to stay protected.", "اسی رفتار سے تقریباً %2$s کو %1$s یونٹ پار ہو جائیں گے۔ بچنے کے لیے روزانہ %3$s یونٹ تک رکھیں۔"),
+  dangerBody: T("At this pace you'll cross %1$s units around %2$s. Keep to %3$s units a day to stay under it.", "اسی رفتار سے تقریباً %2$s کو %1$s یونٹ پار ہو جائیں گے۔ بچنے کے لیے روزانہ %3$s یونٹ تک رکھیں۔"),
   crossedTitle: T("You have crossed %1$s units", "آپ %1$s یونٹ پار کر چکے ہیں"),
   crossedBody: T("This cycle is over the limit. Open Easy Life to see what it means and how to come back under it.", "اس مہینے حد پار ہو گئی ہے۔ آسان زندگی کھول کر دیکھیں اس کا کیا مطلب ہے اور واپس کیسے آئیں۔"),
   meterPhotoTitle: T("Time to snap your meter", "میٹر کی تصویر لینے کا وقت"),
@@ -535,6 +536,7 @@ export const SNotify = {
   budgetTitle: T("%1$s budget %2$s used", "%1$s کا بجٹ %2$s استعمال ہو چکا"),
   budgetBody: T("%1$s left for %2$s days. Keep to %3$s a day.", "%2$s دن کے لیے %1$s باقی ہیں۔ روزانہ %3$s تک رکھیں۔"),
   reminderTitle: T("Reminder: %1$s", "یاد دہانی: %1$s"),
+  reminderTomorrow: T("Tomorrow is the date you saved.", "کل وہ تاریخ ہے جو آپ نے محفوظ کی تھی۔"),
   reminderToday: T("Today is the date you saved.", "آج وہ تاریخ ہے جو آپ نے محفوظ کی تھی۔"),
 } as const
 

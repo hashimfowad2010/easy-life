@@ -44,6 +44,7 @@ import com.easylife.app.feature.bills.BillDetailScreen
 import com.easylife.app.feature.bills.BillsScreen
 import com.easylife.app.feature.budget.AddTransactionScreen
 import com.easylife.app.feature.budget.BankSetupScreen
+import com.easylife.app.feature.budget.BudgetLockGate
 import com.easylife.app.feature.budget.BudgetScreen
 import com.easylife.app.feature.budget.BudgetsScreen
 import com.easylife.app.feature.budget.ReviewInboxScreen
@@ -195,11 +196,11 @@ fun EasyLifeRoot(viewModel: MainViewModel, prefs: UserPrefs) {
                 composable<BudgetRoute> { BudgetScreen(nav = nav) }
                 composable<TransactionsRoute> { TransactionsScreen(nav = nav) }
                 composable<TransactionDetailRoute> { entry -> TransactionDetailScreen(id = entry.toRoute<TransactionDetailRoute>().id, nav = nav) }
-                composable<BankSetupRoute> { BankSetupScreen(nav = nav) }
-                composable<ReviewInboxRoute> { ReviewInboxScreen(nav = nav) }
-                composable<RulesRoute> { RulesScreen(nav = nav) }
-                composable<BudgetsRoute> { BudgetsScreen(nav = nav) }
-                composable<AddTransactionRoute> { AddTransactionScreen(nav = nav) }
+                composable<BankSetupRoute> { BudgetLockGate(prefs.biometricLockBudget) { BankSetupScreen(nav = nav) } }
+                composable<ReviewInboxRoute> { BudgetLockGate(prefs.biometricLockBudget) { ReviewInboxScreen(nav = nav) } }
+                composable<RulesRoute> { BudgetLockGate(prefs.biometricLockBudget) { RulesScreen(nav = nav) } }
+                composable<BudgetsRoute> { BudgetLockGate(prefs.biometricLockBudget) { BudgetsScreen(nav = nav) } }
+                composable<AddTransactionRoute> { BudgetLockGate(prefs.biometricLockBudget) { AddTransactionScreen(nav = nav) } }
 
                 composable<ShoppingRoute> { ShoppingScreen(nav = nav) }
                 composable<ShoppingListRoute> { entry -> ShoppingListScreen(id = entry.toRoute<ShoppingListRoute>().id, nav = nav) }

@@ -139,7 +139,7 @@ class AddReadingViewModel @Inject constructor(
         val at = if (date == LocalDate.now()) LocalDateTime.now() else date.atTime(LocalTime.of(20, 0))
         val source = s.provenance?.name ?: Provenance.MANUAL.name
         limits.addReading(meter.id, value, at.toInstantLocal(), source, s.result?.confidence)
-        impact.log(ImpactEvents.METER_READING, "limits")
+        if (!meter.isDemo) impact.log(ImpactEvents.METER_READING, "limits")
         s.result?.reading?.let { aiValue ->
             impact.logCorrections(AiTask.MeterRead, s.provenance?.name ?: "", if (aiValue == value) 0 else 1)
         }

@@ -19,6 +19,7 @@ import com.easylife.app.core.impact.ImpactEvents
 import com.easylife.app.core.impact.ImpactTracker
 import com.easylife.app.core.parse.ShoppingListParser
 import com.easylife.app.core.shopping.BasketOptimizer
+import com.easylife.app.core.shopping.CommunityPrices
 import com.easylife.app.core.shopping.PricePoint
 import com.google.firebase.Firebase
 import com.google.firebase.firestore.FieldValue
@@ -87,7 +88,7 @@ class ShoppingRepository @Inject constructor(
     }
 
     fun pricePoints(reports: List<PriceReportEntity>): List<PricePoint> =
-        reports.map { PricePoint(it.storeId, it.itemKey, it.pricePkr, it.packSize, it.unit, it.reportedAt) }
+        reports.filter { CommunityPrices.isFresh(it.reportedAt) }.map { PricePoint(it.storeId, it.itemKey, it.pricePkr, it.packSize, it.unit, it.reportedAt) }
 
     /** List text for WhatsApp in Urdu or English. */
     fun shareText(items: List<ShoppingItemEntity>, lang: AppLanguage): String = buildString {
@@ -104,7 +105,7 @@ class ShoppingRepository @Inject constructor(
     /** Saves prices from a receipt on the phone; shares them anonymously only with consent and Firebase connected. */
     suspend fun recordPrices(storeName: String, area: String?, prices: List<ObservedPrice>, share: Boolean): Int {
         val city = prefs.current().city
-        val storeId = "local:" + (storeName.trim().lowercase() + ":" + (area ?: "").trim().lowercase()).hashCode().toString(16)
+        val storeId = CommunityPrices.storeId(storeName, area)
         dao.upsertStores(listOf(StoreEntity(id = storeId, name = storeName.trim().take(60), area = area?.trim()?.take(60), city = city)))
         val reports = prices.map { p ->
             PriceReportEntity(UUID.randomUUID().toString(), storeId, p.itemKey, p.itemName.take(60), p.pricePkr, p.packSize, p.unit, Instant.now(), isMine = true, uploaded = false)
@@ -149,28 +150,40 @@ class ShoppingRepository @Inject constructor(
     /** Pull recent community reports for these items (Firestore `in` queries take up to 30 keys). */
     suspend fun syncCommunity(keys: List<String>): Boolean {
         if (!firebase.isConfigured || keys.isEmpty()) return false
-        firebase.ensureSignedIn() ?: return false
+        val uid = firebase.ensureSignedIn() ?: return false
+        val city = prefs.current().city
         return runCatching {
             val db = Firebase.firestore
-            val reports = mutableListOf<PriceReportEntity>()
+            // Newest first, with the reporter, before shops are matched up.
+            val found = mutableListOf<Pair<String, PriceReportEntity>>()
             for (chunk in keys.distinct().chunked(30)) {
                 val snap = db.collection("priceReports").whereIn("itemKey", chunk)
                     .orderBy("reportedAt", com.google.firebase.firestore.Query.Direction.DESCENDING).limit(300).get().await()
                 snap.documents.forEach { d ->
                     val at = d.getTimestamp("reportedAt")?.toDate()?.toInstant() ?: return@forEach
-                    reports += PriceReportEntity(
-                        id = "c:" + d.id, storeId = "c:" + (d.getString("storeId") ?: return@forEach), itemKey = d.getString("itemKey") ?: return@forEach,
+                    val reporter = d.getString("reporterAnonId") ?: return@forEach
+                    // This phone's own reports are already here; prices older than 90 days say little about today.
+                    if (reporter == uid || !CommunityPrices.isFresh(at)) return@forEach
+                    found += reporter to PriceReportEntity(
+                        id = d.id, storeId = d.getString("storeId") ?: return@forEach, itemKey = d.getString("itemKey") ?: return@forEach,
                         itemName = d.getString("itemName") ?: "", pricePkr = d.getDouble("pricePkr") ?: return@forEach,
                         packSize = d.getDouble("packSize") ?: 1.0, unit = d.getString("unit") ?: "packet", reportedAt = at, uploaded = true,
                     )
                 }
             }
-            val storeIds = reports.map { it.storeId.removePrefix("c:") }.distinct()
-            val stores = storeIds.mapNotNull { id ->
+            val stores = found.map { it.second.storeId }.distinct().mapNotNull { id ->
                 val d = db.collection("stores").document(id).get().await()
-                if (!d.exists()) null else StoreEntity("c:$id", d.getString("name") ?: "?", d.getString("area"), d.getString("city") ?: "", isLocalOnly = false)
-            }
-            dao.upsertStores(stores)
+                val name = d.getString("name")
+                // Only shops in the user's own city.
+                if (!d.exists() || name.isNullOrBlank() || !d.getString("city").orEmpty().equals(city, ignoreCase = true)) return@mapNotNull null
+                val area = d.getString("area")?.ifBlank { null }
+                id to StoreEntity(CommunityPrices.storeId(name, area), name, area, city, isLocalOnly = false)
+            }.toMap()
+            val reports = found.mapNotNull { (reporter, r) ->
+                val store = stores[r.storeId] ?: return@mapNotNull null
+                r.copy(id = CommunityPrices.reportId(reporter, store.id, r.itemKey), storeId = store.id)
+            }.distinctBy { it.id }
+            dao.upsertStores(stores.values.distinctBy { it.id })
             dao.upsertPrices(reports)
             true
         }.onFailure { errorLog.record("price-sync", it) }.getOrDefault(false)

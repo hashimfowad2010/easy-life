@@ -13,7 +13,7 @@ object SNotify {
     )
     val dangerTitle = Txt("Warning: you may cross %1\$s units", "خبردار: %1\$s یونٹ پار ہو سکتے ہیں")
     val dangerBody = Txt(
-        "At this pace you'll cross %1\$s units around %2\$s. Keep to %3\$s units a day to stay protected.",
+        "At this pace you'll cross %1\$s units around %2\$s. Keep to %3\$s units a day to stay under it.",
         "اسی رفتار سے تقریباً %2\$s کو %1\$s یونٹ پار ہو جائیں گے۔ بچنے کے لیے روزانہ %3\$s یونٹ تک رکھیں۔",
     )
     val crossedTitle = Txt("You have crossed %1\$s units", "آپ %1\$s یونٹ پار کر چکے ہیں")
@@ -33,5 +33,6 @@ object SNotify {
     val budgetTitle = Txt("%1\$s budget %2\$s used", "%1\$s کا بجٹ %2\$s استعمال ہو چکا")
     val budgetBody = Txt("%1\$s left for %2\$s days. Keep to %3\$s a day.", "%2\$s دن کے لیے %1\$s باقی ہیں۔ روزانہ %3\$s تک رکھیں۔")
     val reminderTitle = Txt("Reminder: %1\$s", "یاد دہانی: %1\$s")
+    val reminderTomorrow = Txt("Tomorrow is the date you saved.", "کل وہ تاریخ ہے جو آپ نے محفوظ کی تھی۔")
     val reminderToday = Txt("Today is the date you saved.", "آج وہ تاریخ ہے جو آپ نے محفوظ کی تھی۔")
 }

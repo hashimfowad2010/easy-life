@@ -19,6 +19,7 @@ export interface Alert {
   title: string
   body: string
   route: string
+  /** Not set for demo data: a fictional family is no evidence. */
   impact?: { event: string; module: string; detail?: string }
 }
 
@@ -47,7 +48,7 @@ export function dueAlerts(d: AppData, lang: Lang, today: LocalDate = todayLd()):
             : s.risk === 'DANGER'
               ? [tr(SNotify.dangerTitle, lang, limit), tr(SNotify.dangerBody, lang, limit, Fmt.shortDate(s.projectedCrossDate ?? dash.cycleEnd ?? today, lang), allowance)]
               : [tr(SNotify.crossedTitle, lang, limit), tr(SNotify.crossedBody, lang)]
-        out.push({ key: `limit:${cycleKey}:${s.risk}`, title, body, route: '/limits', impact: { event: ImpactEvents.LIMIT_WARNING_SHOWN, module: 'limits', detail: s.risk } })
+        out.push({ key: `limit:${cycleKey}:${s.risk}`, title, body, route: '/limits', impact: b.meter.isDemo ? undefined : { event: ImpactEvents.LIMIT_WARNING_SHOWN, module: 'limits', detail: s.risk } })
       }
       if (p.notifyMeterPhoto) {
         const since = dash.daysSinceLastReading ?? (dash.cycleStart ? daysBetween(dash.cycleStart, today) : null)
@@ -77,7 +78,7 @@ export function dueAlerts(d: AppData, lang: Lang, today: LocalDate = todayLd()):
       const title = stage === 'overdue' ? tr(SNotify.billOverdueTitle, lang, provider) : tr(SNotify.billDueTitle, lang, provider, Fmt.relativeDay(due, today, lang))
       const fee = lateFee(bill)
       const body = fee != null ? tr(SNotify.billDueBody, lang, amount, Fmt.shortDate(due, lang), Fmt.rupees(fee, lang)) : tr(SNotify.billDueBodyNoFee, lang, amount, Fmt.shortDate(due, lang))
-      out.push({ key: `bill:${bill.id}:${stage}`, title, body, route: `/bills/${bill.id}`, impact: { event: ImpactEvents.BILL_REMINDER_SHOWN, module: 'bills' } })
+      out.push({ key: `bill:${bill.id}:${stage}`, title, body, route: `/bills/${bill.id}`, impact: bill.isDemo ? undefined : { event: ImpactEvents.BILL_REMINDER_SHOWN, module: 'bills' } })
     }
   }
   if (on('BUDGET') && p.notifyBudget) {
@@ -97,7 +98,9 @@ export function dueAlerts(d: AppData, lang: Lang, today: LocalDate = todayLd()):
   const tomorrow = addDays(today, 1)
   for (const r of d.reminders) {
     if (r.done || (r.date !== today && r.date !== tomorrow)) continue
-    out.push({ key: `reminder:${r.id}:${r.date}`, title: tr(SNotify.reminderTitle, lang, r.title), body: tr(SNotify.reminderToday, lang), route: '/today' })
+    // Once the day before and once on the day itself.
+    const eve = r.date !== today
+    out.push({ key: `reminder:${r.id}:${r.date}${eve ? ':eve' : ''}`, title: tr(SNotify.reminderTitle, lang, r.title), body: tr(eve ? SNotify.reminderTomorrow : SNotify.reminderToday, lang), route: '/today' })
   }
   return out.filter((a) => !p.notified.includes(a.key))
 }

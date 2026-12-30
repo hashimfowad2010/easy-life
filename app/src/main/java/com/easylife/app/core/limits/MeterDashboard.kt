@@ -102,7 +102,9 @@ object MeterDashboardCalculator {
 
         val projected = status?.projectedAtPeriodEnd?.let { ceil(it - 1e-9).toInt() }
         val limit = input.limitUnits
-        val estimateUnder = tariff.estimate(minOf(projected ?: limit, limit), ConsumerCategory.PROTECTED, input.billingModeOverride, input.calibrationMultiplier)
+        // A household that has lost protected status pays the higher rates under 200 units too: never promise it less.
+        val underCategory = if (category == ConsumerCategory.NON_PROTECTED) ConsumerCategory.NON_PROTECTED else ConsumerCategory.PROTECTED
+        val estimateUnder = tariff.estimate(minOf(projected ?: limit, limit), underCategory, input.billingModeOverride, input.calibrationMultiplier)
         val overUnits = if (projected != null && projected > limit) projected else limit + 1
         val estimateOver = tariff.estimate(overUnits, category, input.billingModeOverride, input.calibrationMultiplier)
 

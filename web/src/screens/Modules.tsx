@@ -1,10 +1,11 @@
 // The five modules as tiles with a one-line status (port of ModulesScreen.kt).
+import { budgetHidden } from '../app/lock'
 import { selectedBundle, monthTx, unpaidBills } from '../data/derived'
 import { billState } from '../data/repo'
 import { useData } from '../data/store'
 import { MODULES, type ModuleId } from '../data/types'
 import { Fmt } from '../i18n/fmt'
-import { SCommon, SNav } from '../i18n/appStrings'
+import { SBudget, SCommon, SNav } from '../i18n/appStrings'
 import { T } from '../i18n/txt'
 import { Page } from '../ui/components'
 import { useT } from '../ui/i18n'
@@ -37,6 +38,7 @@ export function Modules() {
       case 'BILLS':
         return due > 0 ? t(S.billsDue, Fmt.ltr(String(due), lang)) : t(S.noBillsDue)
       case 'BUDGET':
+        if (budgetHidden(d.prefs)) return t(SBudget.locked)
         return spent > 0 ? t(S.spent, Fmt.rupees(spent, lang)) : t(S.setUp)
       case 'URDU':
         return t(S.urduReady)

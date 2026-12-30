@@ -140,11 +140,11 @@ class UrduViewModel @Inject constructor(
         }
         val r = router.run(AiTask.DocExplain, AiInput(text = text, imagePaths = images))
         val insights = r.value ?: DocInsights.explain(text)
-        impact.log(ImpactEvents.DOC_READ, "urdu", detail = insights.docType)
+        if (!isSample) impact.log(ImpactEvents.DOC_READ, "urdu", detail = insights.docType)
         val englishText = text.count { it in 'A'..'z' } > text.count { it in '؀'..'ۿ' }
         val translation = if (englishText && translator.refreshState() == ModelState.READY) {
             runCatching { translator.translate(text, AppLanguage.EN, AppLanguage.UR) }.getOrNull()?.also {
-                impact.log(ImpactEvents.DOC_TRANSLATED, "urdu", detail = "document")
+                if (!isSample) impact.log(ImpactEvents.DOC_TRANSLATED, "urdu", detail = "document")
             }
         } else {
             null

@@ -150,7 +150,7 @@ object Pairing {
         for (r in txs.filter { !it.debit && it.isRefund && !it.excluded }) {
             val original = txs.filter { it.debit && !it.excluded && it.id !in used && abs(it.amount - r.amount) < 0.01 && !it.at.isAfter(r.at) }
                 .filter { ChronoUnit.DAYS.between(it.at, r.at) <= windowDays }
-                .filter { o -> r.merchant == null || o.merchant == null || o.merchant.equals(r.merchant, true) || o.counterparty.equals(r.counterparty, true) }
+                .filter { o -> r.merchant == null || o.merchant == null || o.merchant.equals(r.merchant, true) || (o.counterparty != null && o.counterparty.equals(r.counterparty, true)) }
                 .maxByOrNull { it.at } ?: continue
             out += PairSuggestion(original.id, r.id, PairSuggestion.Kind.REFUND)
             used += original.id
@@ -166,12 +166,13 @@ object Categorizer {
         Regex("""LESCO|IESCO|FESCO|GEPCO|MEPCO|PESCO|HESCO|SEPCO|QESCO|K-?ELECTRIC|SNGPL|SSGC|WASA""") to "bills",
         Regex("""PTCL|NAYATEL|STORM|JAZZ\s?(PACKAGE|LOAD)|ZONG|TELENOR|UFONE|MOBILINK|INTERNET|BROADBAND""") to "mobile",
         Regex("""PSO|SHELL|TOTAL\s?PARCO|ATTOCK|HASCOL|FUEL|PETROL|CAREEM|UBER|INDRIVE|BYKEA|YANGO|METRO\s?BUS""") to "transport",
-        Regex("""SCHOOL|COLLEGE|UNIVERSITY|ACADEMY|BEACONHOUSE|TUITION|BOOK""") to "education",
-        Regex("""PHARMA|PHARMACY|HOSPITAL|CLINIC|MEDICAL|LAB\b|CHUGHTAI|SHAUKAT""") to "health",
-        Regex("""AL-?FATAH|NAHEED|IMTIAZ|METRO|CARREFOUR|HYPERSTAR|GROCER|MART|SUPERSTORE|KARYANA|DALDA""") to "groceries",
-        Regex("""DARAZ|KHAADI|SAPPHIRE|OUTFITTERS|BATA|SERVIS|GUL\s?AHMED|J\.\s?JUNAID""") to "shopping",
+        Regex("""SCHOOL|COLLEGE|UNIVERSITY|ACADEMY|BEACONHOUSE|TUITION|\bBOOKS?\b|\bBOOK\s?(SHOP|STORE)""") to "education",
+        // Before health: the hospital's charity is a donation, not a medical bill.
         Regex("""EDHI|SHAUKAT\s?KHANUM|ZAKAT|SADQA|CHARITY|AKHUWAT|MOSQUE|MASJID""") to "charity",
-        Regex("""RENT|LANDLORD""") to "rent",
+        Regex("""PHARMA|PHARMACY|HOSPITAL|CLINIC|MEDICAL|\bLABS?\b|CHUGHTAI|SHAUKAT""") to "health",
+        Regex("""AL-?FATAH|NAHEED|IMTIAZ|METRO|CARREFOUR|HYPERSTAR|GROCER|(?<!S)MART\b|SUPERSTORE|KARYANA|DALDA""") to "groceries",
+        Regex("""DARAZ|KHAADI|SAPPHIRE|OUTFITTERS|BATA|SERVIS|GUL\s?AHMED|J\.\s?JUNAID""") to "shopping",
+        Regex("""\bRENT\b|LANDLORD""") to "rent",
         Regex("""SALARY|PAYROLL""") to "income",
     )
 
@@ -231,9 +232,19 @@ object Dedupe {
         if (!reference.isNullOrBlank()) "ref:${reference.uppercase()}:${"%.2f".format(java.util.Locale.US, amount)}"
         else "t:${if (debit) "D" else "C"}:${"%.2f".format(java.util.Locale.US, amount)}:${at.epochSecond / 300}"
 
+    /** Both name a shop or person and the names have nothing in common ("KFC" and "AL-FATAH"; not "DARAZ PK" and "Daraz.pk"). */
+    private fun differentParty(a: Tx, b: Tx): Boolean {
+        fun name(t: Tx) = (t.merchant ?: t.counterparty ?: "").uppercase().filter { it in 'A'..'Z' || it in '0'..'9' }
+        val x = name(a)
+        val y = name(b)
+        return x.isNotEmpty() && y.isNotEmpty() && !x.contains(y) && !y.contains(x) && x.take(4) != y.take(4)
+    }
+
     fun isDuplicate(a: Tx, b: Tx): Boolean {
         if (abs(a.amount - b.amount) >= 0.01 || a.debit != b.debit) return false
         if (!a.referenceId.isNullOrBlank() && !b.referenceId.isNullOrBlank()) return a.referenceId.equals(b.referenceId, true)
+        // Two different shops that charged the same amount are two payments, even when pasted together without a time.
+        if (differentParty(a, b)) return false
         return abs(ChronoUnit.SECONDS.between(a.at, b.at)) <= 300
     }
 }
@@ -241,6 +252,9 @@ object Dedupe {
 /** Bank statement CSV (exported from internet banking) -> rows. Column names vary, so they are detected. */
 object CsvStatement {
     data class Row(val date: LocalDate, val description: String, val amount: Double, val debit: Boolean)
+
+    private val typeHeader = Regex("""DR\s*/\s*CR|CR\s*/\s*DR|D/C|C/D|(?:TRANSACTION\s+)?TYPE""")
+    private val debitMark = Regex("""(?:DR?|DEBIT|WITHDRAWAL)\.?""", RegexOption.IGNORE_CASE)
 
     fun parse(csv: String): List<Row> {
         val lines = csv.lines().filter { it.isNotBlank() }
@@ -254,6 +268,8 @@ object CsvStatement {
         val debitCol = col("DEBIT", "WITHDRAW")
         val creditCol = col("CREDIT", "DEPOSIT")
         val amountCol = col("AMOUNT")
+        // One amount column plus a "DR/CR" or "Type" column that says which way the money went.
+        val typeCol = header.indexOfFirst { typeHeader.matches(it) }
         val out = mutableListOf<Row>()
         for (line in lines.drop(headerIdx + 1)) {
             val cells = split(line)
@@ -265,7 +281,7 @@ object CsvStatement {
             when {
                 debit != null && debit > 0 -> out += Row(date, desc, debit, true)
                 credit != null && credit > 0 -> out += Row(date, desc, credit, false)
-                amountCol >= 0 -> num(amountCol)?.takeIf { it != 0.0 }?.let { out += Row(date, desc, abs(it), it < 0) }
+                amountCol >= 0 -> num(amountCol)?.takeIf { it != 0.0 }?.let { out += Row(date, desc, abs(it), it < 0 || debitMark.matches(cells.getOrNull(typeCol)?.trim().orEmpty())) }
             }
         }
         return out

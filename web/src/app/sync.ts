@@ -4,7 +4,8 @@
 // - community prices: only with the user's consent; store name + area, never a location (ShoppingRepository)
 // Never sent: bills, readings, messages, transactions, names, numbers.
 import { Masker } from '../core/ai/masker'
-import type { LDT } from '../core/time'
+import { CommunityPrices } from '../core/shopping/priceMath'
+import { nowLdt, type LDT } from '../core/time'
 import { ensureSignedIn, firebaseConfigured, firestore, isOnline } from '../cloud/firebase'
 import { ImpactEvents, logImpact, recordError, roundImpact } from '../data/repo'
 import { act, getState } from '../data/store'
@@ -158,11 +159,14 @@ export async function uploadPrices(): Promise<number> {
 /** Pull recent community reports for these items (Firestore `in` queries take up to 30 keys). */
 export async function syncCommunity(keys: string[]): Promise<boolean> {
   if (!firebaseConfigured || !keys.length || !isOnline()) return false
-  if (!(await ensureSignedIn())) return false
+  const uid = await ensureSignedIn()
+  if (!uid) return false
+  const city = getState().prefs.city
   try {
     const db = await firestore()
     const { collection, doc, getDoc, getDocs, limit, orderBy, query, where } = await import('firebase/firestore')
-    const reports: PriceReport[] = []
+    // Newest first, with the reporter, before shops are matched up.
+    const found: { reporter: string; r: PriceReport }[] = []
     const unique = [...new Set(keys)]
     for (let i = 0; i < unique.length; i += 30) {
       const snap = await getDocs(query(collection(db, 'priceReports'), where('itemKey', 'in', unique.slice(i, i + 30)), orderBy('reportedAt', 'desc'), limit(300)))
@@ -170,10 +174,13 @@ export async function syncCommunity(keys: string[]): Promise<boolean> {
         const x = s.data() as Record<string, unknown>
         const at = (x.reportedAt as { toDate?: () => Date } | undefined)?.toDate?.()
         if (!at || typeof x.storeId !== 'string' || typeof x.itemKey !== 'string' || typeof x.pricePkr !== 'number') return
+        if (typeof x.reporterAnonId !== 'string') return
         const local = at.getTime() - at.getTimezoneOffset() * 60_000
-        reports.push({
-          id: 'c:' + s.id,
-          storeId: 'c:' + x.storeId,
+        // This device's own reports are already here; prices older than 90 days say little about today.
+        if (x.reporterAnonId === uid || !CommunityPrices.isFresh(local, nowLdt())) return
+        found.push({ reporter: x.reporterAnonId, r: {
+          id: s.id,
+          storeId: x.storeId,
           itemKey: x.itemKey,
           itemName: typeof x.itemName === 'string' ? x.itemName : '',
           pricePkr: x.pricePkr,
@@ -183,15 +190,27 @@ export async function syncCommunity(keys: string[]): Promise<boolean> {
           isMine: false,
           uploaded: true,
           isDemo: false,
-        })
+        } })
       })
     }
-    const stores: Store[] = []
-    for (const id of new Set(reports.map((r) => r.storeId.slice(2)))) {
+    const byRemote = new Map<string, Store>()
+    for (const id of new Set(found.map((f) => f.r.storeId))) {
       const s = await getDoc(doc(db, 'stores', id))
       if (!s.exists()) continue
       const x = s.data() as Record<string, unknown>
-      stores.push({ id: 'c:' + id, name: String(x.name ?? '?'), area: typeof x.area === 'string' && x.area ? x.area : null, city: String(x.city ?? ''), isLocalOnly: false, isDemo: false })
+      const name = typeof x.name === 'string' ? x.name : ''
+      // Only shops in the user's own city.
+      if (!name.trim() || String(x.city ?? '').toLowerCase() !== city.toLowerCase()) continue
+      const area = typeof x.area === 'string' && x.area ? x.area : null
+      byRemote.set(id, { id: CommunityPrices.storeId(name, area), name, area, city, isLocalOnly: false, isDemo: false })
+    }
+    const stores = [...byRemote.values()]
+    const reports = new Map<string, PriceReport>()
+    for (const { reporter, r } of found) {
+      const store = byRemote.get(r.storeId)
+      if (!store) continue
+      const id = CommunityPrices.reportId(reporter, store.id, r.itemKey)
+      if (!reports.has(id)) reports.set(id, { ...r, id, storeId: store.id })
     }
     act((d) => {
       for (const s of stores) {
@@ -199,7 +218,7 @@ export async function syncCommunity(keys: string[]): Promise<boolean> {
         if (i >= 0) d.stores[i] = s
         else d.stores.push(s)
       }
-      for (const r of reports) {
+      for (const r of reports.values()) {
         const i = d.prices.findIndex((x) => x.id === r.id)
         if (i >= 0) d.prices[i] = r
         else d.prices.push(r)

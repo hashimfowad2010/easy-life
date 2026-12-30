@@ -215,7 +215,7 @@ async function analyze(draft: ScanDraft): Promise<Analysis | null> {
   const force = circularSample(draft) ? 'MOCK' : sample ? 'ON_DEVICE' : undefined
   const r = await router.run('doc_explain', { text, images: draft.images }, force)
   const insights = r.value ?? explainDoc(text)
-  act((x) => logImpact(x, ImpactEvents.DOC_READ, 'urdu', null, insights.docType))
+  if (!sample) act((x) => logImpact(x, ImpactEvents.DOC_READ, 'urdu', null, insights.docType))
   let translation: string | null = null
   let translationSource: Provenance | null = null
   if (isEnglish(text)) {

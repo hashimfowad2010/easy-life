@@ -7,7 +7,7 @@ import {
   Exclusions, Pairing, PastedSms, bankById, bankForSender, categorize, dedupeKey, isDuplicate, matchBill, parseCsvStatement,
   type ExclusionRule, type RuleField, type Tx,
 } from '../core/budget/budgetCore'
-import { lineCost } from '../core/shopping/priceMath'
+import { CommunityPrices, lineCost } from '../core/shopping/priceMath'
 import { isSecurityMessage, parseSms } from '../core/parse/smsParser'
 import { addDays, atTime, cmp, isLocalDate, isYearMonth, ldtDate, nowLdt, todayLd, ymAdd, type LDT, type LocalDate, type YearMonth } from '../core/time'
 import { Fmt } from '../i18n/fmt'
@@ -101,6 +101,17 @@ export function addReading(d: AppData, meterId: number, value: number, at: LDT, 
 
 export const deleteReading = (d: AppData, id: number) => { d.readings = d.readings.filter((r) => r.id !== id) }
 
+/** A reference number as digits only: "11 11234 0001234 U" and "11112340001234" are the same meter. */
+const refKey = (ref: string | null | undefined): string | null => {
+  const s = (ref ?? '').toUpperCase()
+  return s.replace(/\D/g, '') || s.replace(/\s/g, '') || null
+}
+/** Both are known and they differ: another meter, or another child's fee voucher. */
+export const differentRef = (a: string | null | undefined, b: string | null | undefined): boolean => {
+  const [x, y] = [refKey(a), refKey(b)]
+  return x != null && y != null && x !== y
+}
+
 function upsertUsage(d: AppData, rows: AppData['usage']): void {
   for (const r of rows) {
     const i = d.usage.findIndex((u) => u.meterId === r.meterId && u.month === r.month)
@@ -124,9 +135,10 @@ export function applyElectricityBill(
   const isDemo = a.isDemo ?? false
   // Demo data never touches a real meter, and real bills never attach to a demo meter.
   const sameKind = d.meters.filter((m) => m.isDemo === isDemo)
-  const byRef = a.referenceNo ? d.meters.find((m) => m.referenceNo === a.referenceNo && m.isDemo === isDemo) : undefined
-  const existing = byRef ?? sameKind[0]
-  const base = existing ?? newMeter({ name: 'Home', provider: a.provider ?? 'LESCO', referenceNo: a.referenceNo, isDemo })
+  // Same reference; else a meter whose reference is not known yet. A different reference is a second meter.
+  const ref = refKey(a.referenceNo)
+  const existing = (ref ? sameKind.find((m) => refKey(m.referenceNo) === ref) : undefined) ?? sameKind.find((m) => !differentRef(m.referenceNo, a.referenceNo))
+  const base = existing ?? newMeter({ name: sameKind.length ? `Home ${sameKind.length + 1}` : 'Home', provider: a.provider ?? 'LESCO', referenceNo: a.referenceNo, isDemo })
   const newer = a.readingDate != null && (base.cycleStartDate == null || !(a.readingDate < base.cycleStartDate))
   if (existing && newer && !isDemo && a.unitsConsumed != null) logCycleOutcome(d, existing, a.unitsConsumed)
   const next = a.readingDate ? ymAdd(a.readingDate.slice(0, 7), 1) : null
@@ -136,7 +148,8 @@ export function applyElectricityBill(
     provider: a.provider ?? base.provider,
     referenceNo: a.referenceNo ?? base.referenceNo,
     cycleStartDate: newer ? a.readingDate : base.cycleStartDate,
-    cycleStartReading: newer ? (a.presentReading ?? base.cycleStartReading) : base.cycleStartReading,
+    // A new cycle without a reading waits for one; last month's reading would count two months as one.
+    cycleStartReading: newer ? (a.presentReading ?? (a.readingDate === base.cycleStartDate ? base.cycleStartReading : null)) : base.cycleStartReading,
     expectedReadingDate: newer ? expected : base.expectedReadingDate,
   }
   const id = saveMeter(d, updated)
@@ -214,7 +227,7 @@ export function saveConfirmedBill(d: AppData, x: BillExtractResult, source: Prov
     uncertainFields: [...x.uncertainFields], ocrText: ocrText ? Masker.forSharing(ocrText).text : null, meterId, notes: null,
     isDemo, createdAt: nowLdt(),
   }
-  const existing = d.bills.find((b) => b.billType === entity.billType && b.provider === entity.provider && entity.billingMonth != null && b.billingMonth === entity.billingMonth && b.isDemo === isDemo)
+  const existing = d.bills.find((b) => b.billType === entity.billType && b.provider === entity.provider && entity.billingMonth != null && b.billingMonth === entity.billingMonth && b.isDemo === isDemo && !differentRef(b.referenceNo, entity.referenceNo))
   if (existing) {
     Object.assign(existing, { ...entity, id: existing.id, status: existing.status, paidAt: existing.paidAt, paidVia: existing.paidVia, paidTransactionId: existing.paidTransactionId, createdAt: existing.createdAt })
     return existing.id
@@ -312,7 +325,8 @@ export function ingestMessage(d: AppData, sender: string, body: string, received
     accountId: account?.id ?? null, category: 'other', excluded: false, isRefund: parsed.isRefund === true, referenceId: parsed.referenceId ?? null,
   }
   const similar = d.transactions.filter((t) => Math.abs(t.amount - amount) < 0.01 && t.direction === (debit ? 'DEBIT' : 'CREDIT') && Math.abs(t.timestamp - at) <= 600_000)
-  if (d.transactions.some((t) => t.dedupeKey === key) || similar.some((t) => isDuplicate(toTx(t), candidate))) {
+  // Without a reference the key is only amount + 5 minutes, so the closer look in isDuplicate decides.
+  if ((key.startsWith('ref:') && d.transactions.some((t) => t.dedupeKey === key)) || similar.some((t) => isDuplicate(toTx(t), candidate))) {
     setRaw('DUPLICATE')
     return 'DUPLICATE'
   }
@@ -563,15 +577,9 @@ export interface ObservedPrice {
   unit: string
 }
 
-function hashHex(s: string): string {
-  let h = 0
-  for (const ch of s) h = (Math.imul(31, h) + ch.charCodeAt(0)) | 0
-  return (h >>> 0).toString(16)
-}
-
 /** Prices from a receipt or shelf tag, saved on this device (shared only later, with consent). */
 export function recordPrices(d: AppData, storeName: string, area: string | null, prices: ObservedPrice[], share = true, isDemo = false): number {
-  const storeId = `local:${hashHex(`${storeName.trim().toLowerCase()}:${(area ?? '').trim().toLowerCase()}`)}`
+  const storeId = CommunityPrices.storeId(storeName, area)
   if (!d.stores.some((s) => s.id === storeId)) d.stores.push({ id: storeId, name: storeName.trim().slice(0, 60), area: area?.trim().slice(0, 60) || null, city: d.prefs.city, isLocalOnly: true, isDemo })
   for (const p of prices) {
     d.prices.push({ id: crypto.randomUUID(), storeId, itemKey: p.itemKey, itemName: p.itemName.slice(0, 60), pricePkr: p.pricePkr, packSize: p.packSize, unit: p.unit, reportedAt: nowLdt(), isMine: true, uploaded: false, keepLocal: !share || isDemo, isDemo })
