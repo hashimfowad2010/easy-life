@@ -287,7 +287,7 @@ class SmokeTest {
 
     /**
      * Settings → Export, then Restore with that file. Android's file picker is answered by the test, everything else
-     * is real. Demo rows are left out of a restore, so afterwards Today is empty again.
+     * is real. Demo rows are left out of a restore: only the meter that came from family is still there.
      */
     private fun exportAndRestore() {
         val file = File(instrumentation.targetContext.cacheDir, "smoke-backup.json").apply { writeText("") }
@@ -312,7 +312,11 @@ class SmokeTest {
             compose.onNode(hasTextExactly("Replace")).performClick()
             waitText("Backup restored", 30_000)
             click("Today")
-            waitText("Try with demo data", 30_000)
+            waitText("85", 30_000)
+            // The weekly summary follows too: nothing about the demo family's bill is left.
+            compose.waitUntil(20_000) { compose.onAllNodesWithText("LESCO bill", substring = true).fetchSemanticsNodes().isEmpty() }
+            waitText("85 of 200")
+            shot("en-25-after-restore")
             scenario?.close()
         } finally {
             monitors.forEach(instrumentation::removeMonitor)

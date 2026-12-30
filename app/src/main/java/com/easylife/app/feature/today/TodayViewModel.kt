@@ -28,6 +28,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -115,6 +117,7 @@ class TodayViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val summary = MutableStateFlow<Triple<List<String>, List<String>, Provenance?>>(Triple(emptyList(), emptyList(), null))
+    private var lastSummary: Map<String, String>? = null
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
 
@@ -173,9 +176,11 @@ class TodayViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            // Weekly summary from aggregated, rounded numbers only.
-            val bundle = limits.allBundles().firstOrNull()
-            val nextBill = bills.unpaidNow().filter { it.dueDate != null }.minByOrNull { it.dueDate!! }
+            // Weekly summary from aggregated, rounded numbers only. Follows the data: a restored backup, an account
+            // sync or switching demo mode off must not leave last week's numbers standing.
+            combine(limits.selectedMeter, bills.unpaid) { b, unpaid -> b to unpaid }.collectLatest { (bundle, unpaid) ->
+            delay(300)
+            val nextBill = unpaid.filter { it.dueDate != null }.minByOrNull { it.dueDate!! }
             val params = buildMap {
                 bundle?.dashboard?.let { d ->
                     d.status?.let { s -> put("units_used", s.usedSoFar.toInt().toString()) }
@@ -188,9 +193,11 @@ class TodayViewModel @Inject constructor(
                     b.amountWithinDue?.let { put("next_bill_amount", it.toInt().toString()) }
                 }
             }
-            if (params.isEmpty()) return@launch
-            val r = router.run(AiTask.WeeklySummary, AiInput(params = params))
-            r.value?.let { summary.value = Triple(it.linesEn, it.linesUr, r.provenance) }
+            if (params == lastSummary) return@collectLatest
+            lastSummary = params
+            val r = if (params.isEmpty()) null else router.run(AiTask.WeeklySummary, AiInput(params = params))
+            summary.value = r?.value?.let { Triple(it.linesEn, it.linesUr, r.provenance) } ?: Triple(emptyList(), emptyList(), null)
+            }
         }
     }
 
