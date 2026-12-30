@@ -1,5 +1,8 @@
 package com.easylife.app.feature.limits
 
+import com.easylife.app.core.limits.SolarScheme
+import com.easylife.app.core.i18n.SSolar
+import com.easylife.app.core.i18n.SExtra
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -59,6 +62,9 @@ class MeterSetupViewModel @Inject constructor(
     private val _meter = MutableStateFlow<MeterEntity?>(null)
     val meter = _meter.asStateFlow()
 
+    /** The protected limit in the current tariff data (200 today). */
+    val officialLimit: Int get() = limits.tariff().protectedThreshold
+
     fun load(id: Long) = viewModelScope.launch {
         _meter.value = (if (id > 0) limits.meter(id) else null) ?: MeterEntity(name = "Home")
     }
@@ -95,7 +101,9 @@ fun MeterSetupScreen(meterId: Long, onBack: () -> Unit, vm: MeterSetupViewModel 
             return@Scaffold
         }
         var m by remember(m0) { mutableStateOf(m0) }
-        var limitText by remember(m0.id) { mutableStateOf(m0.limitUnits.toString()) }
+        var limitText by remember(m0.id) { mutableStateOf(m0.effectiveLimit(vm.officialLimit).toString()) }
+        var exportText by remember(m0.id) { mutableStateOf(m0.exportStartReading?.toLong()?.toString() ?: "") }
+        var rateText by remember(m0.id) { mutableStateOf(m0.buybackRate?.let { Fmt.number(it, 2).replace(",", "") } ?: "") }
         var bufferText by remember(m0.id) { mutableStateOf(m0.safetyBuffer.toString()) }
         var readingText by remember(m0.id) { mutableStateOf(m0.cycleStartReading?.let { Fmt.number(it).replace(",", "") } ?: "") }
         var digitsText by remember(m0.id) { mutableStateOf(m0.meterDigits.toString()) }
@@ -114,7 +122,7 @@ fun MeterSetupScreen(meterId: Long, onBack: () -> Unit, vm: MeterSetupViewModel 
             ConfirmField(SLimits.lastBillPresentReading.t(), readingText, { readingText = it.filter(Char::isDigit).take(7) }, numeric = true)
             DateField(SLimits.nextReadingDate.t(), m.expectedReadingDate, { m = m.copy(expectedReadingDate = it) })
             SectionHeader(SLimits.limitUnits.t())
-            ConfirmField(SLimits.limitUnits.t(), limitText, { limitText = it.filter(Char::isDigit).take(5) }, numeric = true)
+            ConfirmField(SLimits.limitUnits.t(), limitText, { limitText = it.filter(Char::isDigit).take(5) }, numeric = true, supporting = (if (limitText.toIntOrNull() == vm.officialLimit) SExtra.limitFollows else SExtra.limitOwn).t(vm.officialLimit))
             ConfirmField(SLimits.safetyBuffer.t(), bufferText, { bufferText = it.filter(Char::isDigit).take(3) }, numeric = true, supporting = SLimits.safetyBufferHelp.t())
             Text(SLimits.consumerStatus.t(), style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -126,12 +134,28 @@ fun MeterSetupScreen(meterId: Long, onBack: () -> Unit, vm: MeterSetupViewModel 
                 listOf(null to SLimits.billingAuto, "INCREMENTAL" to SLimits.billingIncremental, "SINGLE_SLAB" to SLimits.billingSingle)
                     .forEach { (k, label) -> FilterChip(selected = m.billingModeOverride == k, onClick = { m = m.copy(billingModeOverride = k) }, label = { Text(label.t()) }) }
             }
+            SectionHeader(SSolar.section.t())
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(SolarScheme.NONE to SSolar.none, SolarScheme.NET_METERING to SSolar.netMetering, SolarScheme.NET_BILLING to SSolar.netBilling)
+                    .forEach { (k, label) -> FilterChip(selected = m.solarScheme == k.name, onClick = { m = m.copy(solarScheme = k.name) }, label = { Text(label.t()) }) }
+            }
+            if (m.solarScheme != SolarScheme.NONE.name) {
+                Text(SSolar.help.t(), style = MaterialTheme.typography.bodySmall)
+                ConfirmField(SSolar.exportStart.t(), exportText, { exportText = it.filter(Char::isDigit).take(8) }, numeric = true)
+                if (m.solarScheme == SolarScheme.NET_BILLING.name) {
+                    ConfirmField(SSolar.rate.t(), rateText, { rateText = it.filter { c -> c.isDigit() || c == '.' }.take(6) }, numeric = true, supporting = SSolar.rateHelp.t())
+                }
+            }
             ConfirmField(SLimits.meterDigits.t(), digitsText, { digitsText = it.filter(Char::isDigit).take(1) }, numeric = true)
             ConfirmField(SLimits.photoEvery.t(), photoText, { photoText = it.filter(Char::isDigit).take(2) }, numeric = true)
             BigButton(SCommon.save.t(), onClick = {
+                val limit = limitText.toIntOrNull()?.coerceIn(1, 100_000) ?: vm.officialLimit
                 vm.save(
                     m.copy(
-                        limitUnits = limitText.toIntOrNull()?.coerceIn(1, 100_000) ?: 200,
+                        limitUnits = limit,
+                        limitCustom = limit != vm.officialLimit,
+                        exportStartReading = exportText.toDoubleOrNull(),
+                        buybackRate = rateText.toDoubleOrNull()?.takeIf { it > 0 && it <= 500 },
                         safetyBuffer = bufferText.toIntOrNull()?.coerceIn(0, 1000) ?: 5,
                         cycleStartReading = readingText.toDoubleOrNull(),
                         meterDigits = digitsText.toIntOrNull()?.coerceIn(4, 8) ?: 5,

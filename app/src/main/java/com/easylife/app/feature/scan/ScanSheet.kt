@@ -1,5 +1,7 @@
 package com.easylife.app.feature.scan
 
+import com.easylife.app.core.limits.FamilyDecode
+import com.easylife.app.core.data.repo.FamilyRepository
 import android.net.Uri
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -54,7 +56,11 @@ class ScanSheetViewModel @Inject constructor(
     private val drafts: ScanDraftStore,
     private val budget: BudgetRepository,
     private val prefs: PrefsRepository,
+    private val family: FamilyRepository,
 ) : ViewModel() {
+    /** True if the shared text is a meter update from family (even a damaged one, which is explained on the Family screen). */
+    fun offerFamily(text: String): Boolean = family.offer(text) != FamilyDecode.None
+
     // Work runs in viewModelScope so the callback (which navigates) is always on the main thread.
     fun fromImages(uris: List<Uri>, onReady: (String) -> Unit) = viewModelScope.launch { onReady(drafts.createFromImages(uris).id) }
 

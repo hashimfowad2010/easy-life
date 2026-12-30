@@ -1,5 +1,6 @@
 package com.easylife.app.core.data.repo
 
+import com.google.firebase.firestore.FirebaseFirestoreException
 import com.easylife.app.core.ai.AiInput
 import com.easylife.app.core.ai.AiRouter
 import com.easylife.app.core.ai.AiTask
@@ -157,9 +158,15 @@ class ShoppingRepository @Inject constructor(
             // Newest first, with the reporter, before shops are matched up.
             val found = mutableListOf<Pair<String, PriceReportEntity>>()
             for (chunk in keys.distinct().chunked(30)) {
-                val snap = db.collection("priceReports").whereIn("itemKey", chunk)
-                    .orderBy("reportedAt", com.google.firebase.firestore.Query.Direction.DESCENDING).limit(300).get().await()
-                snap.documents.forEach { d ->
+                val query = db.collection("priceReports").whereIn("itemKey", chunk)
+                val docs = try {
+                    query.orderBy("reportedAt", com.google.firebase.firestore.Query.Direction.DESCENDING).limit(300).get().await().documents
+                } catch (e: FirebaseFirestoreException) {
+                    // The database has no index for "newest first" yet: read them unsorted and sort here.
+                    if (e.code != FirebaseFirestoreException.Code.FAILED_PRECONDITION) throw e
+                    query.limit(500).get().await().documents.sortedByDescending { it.getTimestamp("reportedAt") }
+                }
+                docs.forEach { d ->
                     val at = d.getTimestamp("reportedAt")?.toDate()?.toInstant() ?: return@forEach
                     val reporter = d.getString("reporterAnonId") ?: return@forEach
                     // This phone's own reports are already here; prices older than 90 days say little about today.

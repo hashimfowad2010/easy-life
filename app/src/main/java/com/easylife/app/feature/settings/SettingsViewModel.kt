@@ -48,6 +48,7 @@ class SettingsViewModel @Inject constructor(
     private val data: DataManager,
     private val channels: NotificationChannels,
     private val scheduler: WorkScheduler,
+    private val widget: com.easylife.app.widget.WidgetUpdater,
 ) : ViewModel() {
 
     val state: StateFlow<SettingsState> = combine(prefs.prefs, config.config, translator.state) { p, c, m ->
@@ -104,6 +105,14 @@ class SettingsViewModel @Inject constructor(
     fun deleteModel() = viewModelScope.launch { translator.delete() }
 
     suspend fun export(uri: Uri): Int = data.exportTo(uri)
+
+    suspend fun restore(uri: Uri): com.easylife.app.core.data.RestoreResult {
+        _busy.value = true
+        return data.restoreFrom(uri).also { _busy.value = false }
+    }
+
+    val canAddWidget: Boolean get() = widget.canPin()
+    fun addWidget() = widget.pin()
 
     fun deleteEverything(onDone: () -> Unit) = viewModelScope.launch {
         _busy.value = true

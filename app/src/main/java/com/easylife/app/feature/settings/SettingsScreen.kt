@@ -1,5 +1,9 @@
 package com.easylife.app.feature.settings
 
+import androidx.compose.material.icons.rounded.Widgets
+import androidx.compose.material.icons.rounded.Restore
+import com.easylife.app.core.data.RestoreResult
+import com.easylife.app.core.i18n.SExtra
 import android.app.Activity
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -125,6 +129,33 @@ fun SettingsScreen(nav: NavHostController, vm: SettingsViewModel = hiltViewModel
             snackbar.showSnackbar(if (rows != null) "$exportedText ($rows)" else "—")
         }
     }
+    var restoreFile by remember { mutableStateOf<android.net.Uri?>(null) }
+    val restoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { restoreFile = it }
+    val restoreTexts = mapOf(
+        "ok" to SExtra.restored.t(), "bad" to SExtra.restoreBad.t(), "web" to SExtra.restoreWebsite.t(), "newer" to SExtra.restoreNewer.t(),
+    )
+    restoreFile?.let { uri ->
+        AlertDialog(
+            onDismissRequest = { restoreFile = null },
+            title = { Text(SExtra.restoreTitle.t()) },
+            text = { Text(SExtra.restoreBody.t()) },
+            confirmButton = {
+                TextButton(onClick = {
+                    restoreFile = null
+                    scope.launch {
+                        val message = when (vm.restore(uri)) {
+                            is RestoreResult.Restored -> "ok"
+                            RestoreResult.WebsiteFile -> "web"
+                            RestoreResult.NewerVersion -> "newer"
+                            RestoreResult.NotABackup -> "bad"
+                        }
+                        snackbar.showSnackbar(restoreTexts.getValue(message))
+                    }
+                }) { Text(SExtra.restoreGo.t()) }
+            },
+            dismissButton = { TextButton(onClick = { restoreFile = null }) { Text(SCommon.cancel.t()) } },
+        )
+    }
     // Switching the Budget lock off, or exporting everything, needs the same unlock as opening Budget.
     val activity = LocalActivity.current as? FragmentActivity
     val unlockReason = SBudget.unlockReason.t()
@@ -176,6 +207,12 @@ fun SettingsScreen(nav: NavHostController, vm: SettingsViewModel = hiltViewModel
             )
         }
 
+        if (vm.canAddWidget) {
+            SettingsGroup(SExtra.widgetGroup.t()) {
+                SettingsNavRow(SExtra.addWidget.t(), subtitle = SExtra.addWidgetNote.t(), icon = Icons.Rounded.Widgets, onClick = vm::addWidget)
+            }
+        }
+
         SettingsGroup(SSettings.modules.t()) {
             Module.entries.forEach { m ->
                 ListItem(
@@ -202,6 +239,8 @@ fun SettingsScreen(nav: NavHostController, vm: SettingsViewModel = hiltViewModel
 
         SettingsGroup(SSettings.dataSection.t()) {
             SettingsNavRow(SSettings.exportData.t(), subtitle = SSettings.exportDataNote.t(), icon = Icons.Rounded.UploadFile, onClick = { ifUnlocked { exportLauncher.launch("easy-life-export.json") } })
+            // "*/*": some file apps don't know that a .json file is JSON.
+            SettingsNavRow(SExtra.restore.t(), subtitle = SExtra.restoreNote.t(), icon = Icons.Rounded.Restore, onClick = { ifUnlocked { restoreLauncher.launch(arrayOf("*/*")) } })
             SettingsNavRow(SSettings.deleteData.t(), icon = Icons.Rounded.DeleteForever, onClick = { confirmDelete = true })
             SettingsNavRow(SSettings.privacy.t(), icon = Icons.Rounded.Policy, onClick = { nav.navigate(PrivacyRoute) })
         }

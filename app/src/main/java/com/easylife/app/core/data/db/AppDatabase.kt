@@ -29,7 +29,7 @@ import androidx.room.TypeConverters
         ReviewItemEntity::class,
         ImpactEventEntity::class,
     ],
-    version = 1,
+    version = AppDatabase.VERSION,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -47,5 +47,8 @@ abstract class AppDatabase : RoomDatabase() {
 
     companion object {
         const val NAME = "easylife.db"
+
+        /** Bump together with a migration in [Migrations] and commit the new file in app/schemas. */
+        const val VERSION = 2
     }
 }

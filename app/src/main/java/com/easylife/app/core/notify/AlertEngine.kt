@@ -1,5 +1,6 @@
 package com.easylife.app.core.notify
 
+import com.easylife.app.core.i18n.SExtra
 import com.easylife.app.core.data.db.DocumentDao
 import com.easylife.app.core.data.prefs.PrefsRepository
 import com.easylife.app.core.data.repo.BillsRepository
@@ -67,12 +68,13 @@ class AlertEngine @Inject constructor(
                         )
                         else -> SNotify.crossedTitle.format(lang, limit) to SNotify.crossedBody.get(lang)
                     }
-                    if (notifier.show(Channel.LIMITS, key.hashCode(), title, body, "limits") && !bundle.meter.isDemo) {
+                    if (notifier.show(Channel.LIMITS, key.hashCode(), title, body, "limits", SExtra.listen.get(lang)) && !bundle.meter.isDemo) {
                         impact.log(ImpactEvents.LIMIT_WARNING_SHOWN, "limits", detail = s.risk.name)
                     }
                 }
             }
-            if (photo) {
+            // A family member's meter is read by them, not here.
+            if (photo && !bundle.meter.sharedByFamily) {
                 val since = d.daysSinceLastReading ?: d.cycleStart?.let { ChronoUnit.DAYS.between(it, today) } ?: continue
                 val every = bundle.meter.photoReminderDays.coerceAtLeast(1)
                 if (since >= every) {

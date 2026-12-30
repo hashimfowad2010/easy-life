@@ -49,6 +49,15 @@ jobs:
             exit 1
           fi
 
+      # The new schema file is made by the build; when a bump is intended, take it from here and commit it.
+      - name: Upload the new database schema
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: room-schemas
+          path: app/schemas/
+          if-no-files-found: ignore
+
       - name: Main APK has no permission that Google Play Protect blocks
         run: |
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)

@@ -1,5 +1,6 @@
 package com.easylife.app
 
+import android.content.Intent
 import android.graphics.Bitmap
 import android.os.Looper
 import androidx.appcompat.app.AppCompatDelegate
@@ -21,11 +22,15 @@ import androidx.core.os.LocaleListCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.easylife.app.core.limits.FamilyCode
+import com.easylife.app.core.limits.FamilyReading
+import com.easylife.app.core.limits.FamilyUpdate
 import org.junit.Rule
 import org.junit.rules.Timeout
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.time.LocalDate
 import java.util.concurrent.TimeUnit
 
 /**
@@ -145,6 +150,13 @@ class SmokeTest {
         click("Bijli Guard")
         waitText("Daily allowance")
         shot("en-03-bijli-guard")
+        waitText("Listen")
+        clickDescription("Family")
+        waitText("Send my meter to family")
+        waitText("Add an update from family")
+        shot("en-17-family")
+        back()
+        waitText("Daily allowance")
         compose.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("See saving tips"))
         click("See saving tips")
         waitText("Appliance advisor")
@@ -210,6 +222,14 @@ class SmokeTest {
         waitText("Highlights")
         shot("en-16-impact-report")
         back()
+        waitText("Language")
+        click("Restore from a backup")
+        // The system file picker opens on top: come straight back.
+        Thread.sleep(1_500)
+        instrumentation.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+        waitText("Restore from a backup")
+        solarHome()
+        familyMessage()
         // Urdu: the whole UI right-to-left. Switch while the app is open, then start fresh on Today.
         setLocale("ur")
         scenario?.close()
@@ -255,6 +275,55 @@ class SmokeTest {
         } finally {
             setFontScale(1.0f)
         }
+    }
+
+    /** Switch the demo meter to net billing and see the solar card replace the ordinary bill estimate. */
+    private fun solarHome() {
+        click("Today")
+        click("Bijli Guard")
+        waitText("Daily allowance")
+        clickDescription("Meter settings")
+        click("Net billing")
+        waitText("Buyback rate")
+        shot("en-18-meter-solar")
+        click("Save")
+        waitText("Daily allowance")
+        compose.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("Solar this month"))
+        waitText("Add the export reading")
+        shot("en-19-solar-card")
+        clickDescription("Meter settings")
+        click("No solar")
+        click("Save")
+        waitText("Daily allowance")
+        back()
+    }
+
+    /** A family message shared from WhatsApp: preview, accept, and the meter appears in Bijli Guard. */
+    private fun familyMessage() {
+        val now = System.currentTimeMillis() / 60_000
+        val today = LocalDate.now()
+        val code = FamilyCode.encode(
+            FamilyUpdate(
+                id = "smoke-test-meter", name = "Nani", start = today.minusDays(10).toString(), startReading = 5_000.0,
+                expected = today.plusDays(20).toString(),
+                readings = listOf(FamilyReading(now - 5 * 1440, 5_040.0), FamilyReading(now - 60, 5_085.0)),
+            ),
+        )
+        scenario?.close()
+        scenario = ActivityScenario.launch(
+            Intent(instrumentation.targetContext, MainActivity::class.java).setAction(Intent.ACTION_SEND).setType("text/plain")
+                .putExtra(Intent.EXTRA_TEXT, "Hello\n$code"),
+        )
+        waitText("Update for \"Nani\"", 30_000)
+        shot("en-20-family-preview")
+        click("Add to my phone")
+        waitText("Shared by family", 30_000)
+        waitText("85")
+        shot("en-21-family-meter")
+        // Back to the demo family's meter for the Urdu screens.
+        click("Home")
+        waitText("Daily allowance")
+        back()
     }
 
     private fun setFontScale(scale: Float) {

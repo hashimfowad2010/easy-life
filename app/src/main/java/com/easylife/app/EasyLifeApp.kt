@@ -1,5 +1,6 @@
 package com.easylife.app
 
+import com.easylife.app.widget.WidgetUpdater
 import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
@@ -20,6 +21,8 @@ class EasyLifeApp : Application(), Configuration.Provider {
 
     @Inject lateinit var scheduler: WorkScheduler
 
+    @Inject lateinit var widget: WidgetUpdater
+
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().setWorkerFactory(workerFactory).build()
 
@@ -28,5 +31,6 @@ class EasyLifeApp : Application(), Configuration.Provider {
         errorLog.installCrashHandler()
         runCatching { channels.ensureCreated() }.onFailure { errorLog.record("channels", it) }
         runCatching { scheduler.schedulePeriodic() }.onFailure { errorLog.record("work-schedule", it) }
+        widget.start()
     }
 }

@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="window_background">#0F1514</color>
+    <color name="widget_surface">#1B2422</color>
+    <color name="widget_text">#BEC9C6</color>
+    <color name="widget_safe">#80D5C8</color>
+    <color name="widget_watch">#FFB870</color>
+    <color name="widget_danger">#FFB4AB</color>
 </resources>

@@ -2,4 +2,5 @@
 <!-- In-app text lives in core/i18n (typed en+ur tables). Only strings Android itself needs are here. -->
 <resources>
     <string name="app_name">Easy Life</string>
+    <string name="widget_description">Electricity units used this month and how many you can use per day</string>
 </resources>

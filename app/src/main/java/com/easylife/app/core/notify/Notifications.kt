@@ -53,19 +53,22 @@ class Notifier @Inject constructor(@ApplicationContext private val context: Cont
     }
 
     /** Shows a notification that opens [route] in the app. Returns false if notifications are blocked. */
-    fun show(channel: Channel, id: Int, title: String, body: String, route: String): Boolean {
+    fun show(channel: Channel, id: Int, title: String, body: String, route: String, listenLabel: String? = null): Boolean {
         if (!canNotify()) return false
-        val intent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra(MainActivity.EXTRA_ROUTE, route)
+        fun open(code: Int, to: String): PendingIntent {
+            val intent = Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra(MainActivity.EXTRA_ROUTE, to)
+            }
+            return PendingIntent.getActivity(context, code, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         }
-        val pending = PendingIntent.getActivity(context, id, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val n = NotificationCompat.Builder(context, channel.id)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-            .setContentIntent(pending)
+            .setContentIntent(open(id, route))
+            .apply { if (listenLabel != null) addAction(0, listenLabel, open(id xor 0x5A5A, "limits/listen")) }
             .setAutoCancel(true)
             .setColor(0xFF00796B.toInt())
             .build()

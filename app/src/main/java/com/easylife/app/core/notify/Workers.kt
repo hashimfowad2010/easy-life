@@ -1,5 +1,6 @@
 package com.easylife.app.core.notify
 
+import com.easylife.app.widget.WidgetUpdater
 import android.content.Context
 import androidx.hilt.work.HiltWorker
 import androidx.work.Constraints
@@ -27,10 +28,12 @@ class DailyCheckWorker @AssistedInject constructor(
     @Assisted context: Context,
     @Assisted params: WorkerParameters,
     private val engine: AlertEngine,
+    private val widget: WidgetUpdater,
     private val errorLog: ErrorLog,
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result = try {
         engine.run()
+        widget.update()
         Result.success()
     } catch (e: Exception) {
         errorLog.record("daily-check", e)

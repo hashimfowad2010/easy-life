@@ -228,6 +228,14 @@ class PrefsRepository @Inject constructor(@ApplicationContext private val contex
         return first
     }
 
+    /** After restoring a backup: ids from the old data no longer mean anything. */
+    suspend fun afterRestore() = context.dataStore.edit {
+        it[K.demo] = false
+        it.remove(K.selectedMeter)
+        it.remove(K.activeList)
+        it.remove(K.notified)
+    }
+
     /** "Delete all my data": wipe every preference, then keep only a fresh anonymous id. */
     suspend fun clearAll() {
         context.dataStore.edit { it.clear() }

@@ -1,5 +1,6 @@
 package com.easylife.app.core.data
 
+import com.easylife.app.core.data.db.Migrations
 import android.content.Context
 import androidx.room.Room
 import com.easylife.app.core.data.db.AppDatabase
@@ -47,8 +48,8 @@ object DataModule {
         }
         return Room.databaseBuilder(context, AppDatabase::class.java, AppDatabase.NAME)
             .openHelperFactory(SupportOpenHelperFactory(passphrase))
-            // Pre-1.0 builds only: schema changes reset the local data. Proper migrations from v1.0.0 on.
-            .fallbackToDestructiveMigration(dropAllTables = true)
+            // People's bills and budgets live only here, so a schema change must migrate them, never drop them.
+            .addMigrations(*Migrations.ALL)
             .build()
     }
 

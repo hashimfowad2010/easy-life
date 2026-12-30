@@ -122,7 +122,7 @@ fun MeterHistoryScreen(meterId: Long, onBack: () -> Unit, vm: MeterHistoryViewMo
             LoadingBox(modifier = Modifier.padding(padding))
             return@Scaffold
         }
-        val limit = bundle.meter.limitUnits
+        val limit = bundle.dashboard.limit
         LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val baseline = bundle.meter.cycleStartDate?.let { d -> bundle.meter.cycleStartReading?.let { d.atTime(12, 0) to it } }
             val daily = MeterDashboardCalculator.dailyUsage(

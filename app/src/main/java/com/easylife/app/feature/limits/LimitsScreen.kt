@@ -1,5 +1,21 @@
 package com.easylife.app.feature.limits
 
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import com.easylife.app.navigation.FamilyRoute
+import com.easylife.app.core.speech.VoiceStatus
+import com.easylife.app.core.speech.Tts
+import com.easylife.app.core.limits.SolarSummary
+import com.easylife.app.core.i18n.SUrdu
+import com.easylife.app.core.i18n.SSolar
+import com.easylife.app.core.i18n.SFamily
+import com.easylife.app.core.i18n.SExtra
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -108,11 +124,23 @@ class LimitsViewModel @Inject constructor(
     private val prefs: PrefsRepository,
     private val demo: DemoDataSeeder,
     private val impact: ImpactTracker,
+    private val tts: Tts,
     config: RemoteConfigRepository,
 ) : ViewModel() {
     val state: StateFlow<LimitsState> = combine(limits.selectedMeter, limits.meters, config.config) { b, meters, cfg ->
         LimitsState(false, b, meters.map { it.id to it.name }, cfg.tariffs.updatedOn)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LimitsState())
+
+    val speaking: StateFlow<Boolean> = tts.speaking
+    private val _voice = MutableStateFlow<VoiceStatus?>(null)
+    val voice: StateFlow<VoiceStatus?> = _voice.asStateFlow()
+
+    fun speak(text: String, lang: AppLanguage) = viewModelScope.launch { _voice.value = tts.speak(text, lang) }
+    fun stopSpeaking() = tts.stop()
+    fun voiceGuideSeen() { _voice.value = null }
+    fun installVoiceIntent() = tts.installVoiceIntent()
+
+    override fun onCleared() = tts.stop()
 
     fun select(id: Long) = viewModelScope.launch { prefs.setSelectedMeter(id) }
 
@@ -135,9 +163,17 @@ class LimitsViewModel @Inject constructor(
 fun LimitsScreen(nav: NavHostController, onScan: () -> Unit, vm: LimitsViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     val lang = currentLanguage()
+    val speaking by vm.speaking.collectAsStateWithLifecycle()
+    val voice by vm.voice.collectAsStateWithLifecycle()
+    if (voice != null && voice != VoiceStatus.READY) VoiceGuide(vm)
+    // "Listen" on a notification opens this screen and reads the warning out once.
+    LaunchedEffect(s.bundle?.meter?.id) {
+        s.bundle?.let { if (ListenRequest.take()) vm.speak(spokenWarning(it.dashboard, lang), lang) }
+    }
     Scaffold(
         topBar = {
             EasyTopBar(SLimits.title.t(), onBack = { nav.popBackStack() }, actions = {
+                IconButton(onClick = { nav.navigate(FamilyRoute) }) { Icon(Icons.Rounded.Groups, SFamily.title.t()) }
                 s.bundle?.let { b -> IconButton(onClick = { nav.navigate(MeterSetupRoute(b.meter.id)) }) { Icon(Icons.Rounded.Settings, SLimits.meterSettings.t()) } }
             })
         },
@@ -169,7 +205,17 @@ fun LimitsScreen(nav: NavHostController, onScan: () -> Unit, vm: LimitsViewModel
                     }
                 }
             }
+            if (bundle.meter.sharedByFamily) item { InfoBanner(SFamily.fromFamily.t()) }
             item { RingCard(d, bundle.meter.isDemo, lang) }
+            if (d.status != null) {
+                item {
+                    BigOutlinedButton(
+                        (if (speaking) SExtra.stopListening else SExtra.listen).t(),
+                        icon = if (speaking) Icons.Rounded.Stop else Icons.AutoMirrored.Rounded.VolumeUp,
+                        onClick = { if (speaking) vm.stopSpeaking() else vm.speak(spokenWarning(d, lang), lang) },
+                    )
+                }
+            }
             item { StatsGrid(d, lang) }
             meterNotes(d, lang).forEach { note -> item { InfoBanner(note, BannerKind.WARNING) } }
             item {
@@ -191,7 +237,12 @@ fun LimitsScreen(nav: NavHostController, onScan: () -> Unit, vm: LimitsViewModel
                 }
             }
             item { SlipCard(d, lang, onDate = vm::setExpectedReadingDate) }
-            item { BillEstimateCard(d, lang, s.tariffUpdated, onCalibrate = { nav.navigate(CalibrateRoute(bundle.meter.id)) }) }
+            val solar = bundle.solar
+            if (solar != null) {
+                item { SolarCard(solar, d, lang) }
+            } else {
+                item { BillEstimateCard(d, lang, s.tariffUpdated, onCalibrate = { nav.navigate(CalibrateRoute(bundle.meter.id)) }) }
+            }
             item { ProtectedCard(d, lang) }
             item {
                 OutlinedButton(onClick = { nav.navigate(CustomLimitsRoute) }, modifier = Modifier.fillMaxWidth()) {
@@ -321,6 +372,44 @@ private fun BillEstimateCard(d: MeterDashboard, lang: AppLanguage, tariffDate: S
         Text(SCommon.estimated.t() + " · " + SLimits.estimateNote.t(tariffDate), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         TextButton(onClick = onCalibrate) { Text(SLimits.calibrate.t()) }
     }
+}
+
+@Composable
+private fun SolarCard(s: SolarSummary, d: MeterDashboard, lang: AppLanguage) {
+    EasyCard {
+        Text(SSolar.cardTitle.t(), style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(8.dp))
+        d.projectedUnits?.let { LabeledValue(SSolar.taken.t(), Fmt.units(it.toDouble(), lang)) }
+        s.exportedSoFar?.let { LabeledValue(SSolar.given.t(), Fmt.units(it, lang), valueColor = EasyTheme.colors.safe) }
+        s.exportedProjected?.let { LabeledValue(SSolar.givenProjected.t(), Fmt.units(it, lang)) }
+        s.netUnits?.let { LabeledValue(SSolar.net.t(), Fmt.units(it.toDouble(), lang)) }
+        s.creditUnits?.takeIf { it > 0 }?.let { LabeledValue(SSolar.credit.t(), Fmt.units(it.toDouble(), lang), valueColor = EasyTheme.colors.safe) }
+        s.estimate?.let { e ->
+            LabeledValue((if (e < 0) SSolar.estimateCredit else SSolar.estimate).t(), Fmt.rupees(kotlin.math.abs(e), lang), valueColor = if (e < 0) EasyTheme.colors.safe else MaterialTheme.colorScheme.onSurface)
+            Text(SCommon.estimated.t(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (s.needsExportReading) InfoBanner(SSolar.needExport.t())
+        if (s.needsRate) InfoBanner(SSolar.needRate.t())
+        Spacer(Modifier.height(6.dp))
+        Text(SSolar.note.t(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun VoiceGuide(vm: LimitsViewModel) {
+    val context = LocalContext.current
+    AlertDialog(
+        onDismissRequest = vm::voiceGuideSeen,
+        title = { Text(SUrdu.voiceMissingTitle.t()) },
+        text = { Text(SUrdu.voiceMissingBody.t()) },
+        confirmButton = {
+            TextButton(onClick = {
+                vm.voiceGuideSeen()
+                runCatching { context.startActivity(vm.installVoiceIntent()) }
+            }) { Text(SUrdu.installVoice.t()) }
+        },
+        dismissButton = { TextButton(onClick = vm::voiceGuideSeen) { Text(SCommon.cancel.t()) } },
+    )
 }
 
 @Composable

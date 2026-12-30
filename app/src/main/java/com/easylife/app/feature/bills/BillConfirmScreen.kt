@@ -1,5 +1,10 @@
 package com.easylife.app.feature.bills
 
+import com.easylife.app.core.parse.BillReport
+import com.easylife.app.core.i18n.SExtra
+import com.easylife.app.BuildConfig
+import androidx.compose.material3.TextButton
+import android.content.Intent
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -207,6 +212,14 @@ fun BillConfirmScreen(draftId: String?, kind: String?, nav: NavHostController, v
             }
             ConfirmField(SBills.referenceNo.t(), reference, { reference = it.take(30) }, uncertain = "referenceNo" in unsure)
 
+            val billText = s.ocrText
+            if (s.draftId != null && s.provenance != Provenance.DEMO && !billText.isNullOrBlank()) {
+                TextButton(onClick = {
+                    val report = BillReport.build(billText, e0, BuildConfig.VERSION_NAME)
+                    context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, report), null))
+                }) { Text(SExtra.billWrong.t()) }
+                Text(SExtra.billWrongNote.t(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             BigButton(SBills.save.t(), enabled = monthValid, onClick = {
                 val edited = e0.copy(
                     billType = type,

@@ -1,5 +1,8 @@
 package com.easylife.app.core.data.repo
 
+import com.easylife.app.core.limits.SolarSummary
+import com.easylife.app.core.limits.SolarScheme
+import com.easylife.app.core.limits.SolarCalculator
 import com.easylife.app.core.cloud.RemoteConfigRepository
 import com.easylife.app.core.data.db.ApplianceDao
 import com.easylife.app.core.data.db.ApplianceEntity
@@ -45,6 +48,8 @@ data class MeterBundle(
     val readings: List<MeterReadingEntity>,
     val usage: List<UsageMonthEntity>,
     val dashboard: MeterDashboard,
+    /** Null for homes without solar. */
+    val solar: SolarSummary? = null,
 )
 
 data class CustomLimitBundle(val limit: CustomLimitEntity, val entries: List<CustomLimitEntryEntity>, val status: LimitStatus)
@@ -74,14 +79,29 @@ class LimitsRepository @Inject constructor(
     @OptIn(ExperimentalCoroutinesApi::class)
     fun observeBundle(meterId: Long): Flow<MeterBundle?> =
         combine(meterDao.observeMeter(meterId), meterDao.observeReadings(meterId), meterDao.observeUsage(meterId), config.config) { m, r, u, cfg ->
-            m?.let { MeterBundle(it, r, u, dashboard(it, r, u, TariffCalculator(cfg.tariffs))) }
+            m?.let { bundle(it, r, u, TariffCalculator(cfg.tariffs)) }
         }
+
+    private fun bundle(m: MeterEntity, r: List<MeterReadingEntity>, u: List<UsageMonthEntity>, tariff: TariffCalculator): MeterBundle {
+        val d = dashboard(m, r, u, tariff)
+        val solar = SolarCalculator.compute(
+            scheme = SolarScheme.entries.firstOrNull { it.name == m.solarScheme } ?: SolarScheme.NONE,
+            importProjected = d.projectedUnits,
+            exportStart = m.exportStartReading,
+            exports = r.mapNotNull { x -> x.exportReading?.let { x.takenAt.toLocal() to it } },
+            cycleStart = d.cycleStart,
+            cycleEnd = d.cycleEnd,
+            buybackRate = m.buybackRate,
+            billFor = { units -> tariff.estimate(units, d.category, BillingMode.entries.firstOrNull { it.name == m.billingModeOverride }, m.calibrationMultiplier).total },
+        )
+        return MeterBundle(m, r, u, d, solar)
+    }
 
     fun dashboard(meter: MeterEntity, readings: List<MeterReadingEntity>, usage: List<UsageMonthEntity>, tariff: TariffCalculator, now: LocalDateTime = LocalDateTime.now()): MeterDashboard =
         MeterDashboardCalculator.compute(
             MeterDashboardCalculator.Input(
                 meterId = meter.id,
-                limitUnits = meter.limitUnits,
+                limitUnits = meter.effectiveLimit(tariff.protectedThreshold),
                 safetyBuffer = meter.safetyBuffer,
                 cycleStartDate = meter.cycleStartDate,
                 cycleStartReading = meter.cycleStartReading,
@@ -102,7 +122,7 @@ class LimitsRepository @Inject constructor(
         return meterDao.getMeters().map { m ->
             val r = meterDao.getReadings(m.id)
             val u = meterDao.getUsage(m.id)
-            MeterBundle(m, r, u, dashboard(m, r, u, tariff))
+            bundle(m, r, u, tariff)
         }
     }
 
@@ -113,8 +133,8 @@ class LimitsRepository @Inject constructor(
 
     suspend fun deleteMeter(meter: MeterEntity) = meterDao.deleteMeter(meter)
 
-    suspend fun addReading(meterId: Long, value: Double, at: Instant, source: String, confidence: Double?): Long =
-        meterDao.insertReading(MeterReadingEntity(meterId = meterId, takenAt = at, reading = value, source = source, confidence = confidence))
+    suspend fun addReading(meterId: Long, value: Double, at: Instant, source: String, confidence: Double?, export: Double? = null): Long =
+        meterDao.insertReading(MeterReadingEntity(meterId = meterId, takenAt = at, reading = value, source = source, confidence = confidence, exportReading = export))
 
     suspend fun deleteReading(id: Long) = meterDao.deleteReading(id)
 
@@ -141,13 +161,21 @@ class LimitsRepository @Inject constructor(
         isDemo: Boolean = false,
     ): Long {
         // Demo data never touches a real meter, and real bills never attach to a demo meter.
-        val sameKind = meterDao.getMeters().filter { it.isDemo == isDemo }
+        // A meter shared by family belongs to someone else's bill.
+        val sameKind = meterDao.getMeters().filter { it.isDemo == isDemo && !it.sharedByFamily }
         // A different reference number is a second meter: it must not overwrite the first one.
         val existing = RefNo.pick(sameKind, referenceNo) { it.referenceNo }
         val base = existing ?: MeterEntity(name = if (sameKind.isEmpty()) "Home" else "Home ${sameKind.size + 1}", provider = provider ?: "LESCO", referenceNo = referenceNo, isDemo = isDemo)
         val newer = readingDate != null && (base.cycleStartDate == null || !readingDate.isBefore(base.cycleStartDate))
         if (existing != null && newer && !isDemo && unitsConsumed != null) logCycleOutcome(existing, unitsConsumed)
+        // Solar: the export reading taken by the reading date starts the new cycle, if there is one.
+        val exportStart = if (newer && existing != null && existing.solarScheme != "NONE" && readingDate != base.cycleStartDate) {
+            meterDao.getReadings(existing.id).lastOrNull { it.exportReading != null && !it.takenAt.toLocal().toLocalDate().isAfter(readingDate) }?.exportReading
+        } else {
+            base.exportStartReading
+        }
         val updated = base.copy(
+            exportStartReading = exportStart,
             provider = provider ?: base.provider,
             referenceNo = referenceNo ?: base.referenceNo,
             cycleStartDate = if (newer) readingDate else base.cycleStartDate,
@@ -169,7 +197,7 @@ class LimitsRepository @Inject constructor(
     private suspend fun logCycleOutcome(meter: MeterEntity, units: Int) {
         val prefix = "limit:${meter.id}:${meter.cycleStartDate ?: ""}"
         val warned = prefs.notifiedKeys().any { it.startsWith(prefix) }
-        if (warned && units <= meter.limitUnits && prefs.markNotifiedOnce("cycle-under:${meter.id}:${meter.cycleStartDate}")) {
+        if (warned && units <= meter.effectiveLimit(tariff().protectedThreshold) && prefs.markNotifiedOnce("cycle-under:${meter.id}:${meter.cycleStartDate}")) {
             impact.log(ImpactEvents.CYCLE_UNDER_AFTER_WARNING, "limits", units.toDouble())
         }
     }

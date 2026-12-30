@@ -1,5 +1,7 @@
 package com.easylife.app.navigation
 
+import com.easylife.app.feature.limits.ListenRequest
+import com.easylife.app.feature.family.FamilyScreen
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.padding
@@ -114,7 +116,7 @@ fun EasyLifeRoot(viewModel: MainViewModel, prefs: UserPrefs) {
         viewModel.consumeDeepLink()
         when (link) {
             is DeepLink.Route -> nav.openPath(link.path)
-            is DeepLink.SharedText -> scanVm.fromSharedText(
+            is DeepLink.SharedText -> if (scanVm.offerFamily(link.text)) nav.navigate(FamilyRoute) else scanVm.fromSharedText(
                 link.text,
                 onBudget = { s ->
                     nav.navigate(TransactionsRoute)
@@ -180,6 +182,8 @@ fun EasyLifeRoot(viewModel: MainViewModel, prefs: UserPrefs) {
                 composable<CustomLimitsRoute> { CustomLimitsScreen(nav = nav) }
                 composable<CustomLimitRoute> { entry -> CustomLimitScreen(id = entry.toRoute<CustomLimitRoute>().id, onBack = { nav.popBackStack() }) }
 
+                composable<FamilyRoute> { FamilyScreen(nav = nav) }
+
                 composable<BillsRoute> { BillsScreen(nav = nav, onScan = { showScanSheet = true }) }
                 composable<BillDetailRoute> { entry -> BillDetailScreen(id = entry.toRoute<BillDetailRoute>().id, nav = nav) }
                 composable<BillConfirmRoute> { entry ->
@@ -236,11 +240,18 @@ fun NavHostController.navigateTopLevel(route: Any) {
     }
 }
 
-/** Paths used by notifications: "limits", "limits/reading", "bills", "bills/12", "budget", "today". */
+/** Paths used by notifications: "limits", "limits/reading", "limits/listen", "bills", "bills/12", "budget", "today". */
 fun NavHostController.openPath(path: String) {
     val parts = path.split('/')
     when (parts.first()) {
-        "limits" -> if (parts.getOrNull(1) == "reading") navigate(AddReadingRoute()) else navigate(LimitsRoute)
+        "limits" -> when (parts.getOrNull(1)) {
+            "reading" -> navigate(AddReadingRoute())
+            "listen" -> {
+                ListenRequest.ask()
+                navigate(LimitsRoute)
+            }
+            else -> navigate(LimitsRoute)
+        }
         "bills" -> parts.getOrNull(1)?.toLongOrNull()?.let { navigate(BillDetailRoute(it)) } ?: navigate(BillsRoute)
         "budget" -> navigate(Module.BUDGET.route())
         "urdu" -> navigate(Module.URDU.route())

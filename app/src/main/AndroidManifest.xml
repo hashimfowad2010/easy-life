@@ -63,6 +63,19 @@
             </intent-filter>
         </activity>
 
+        <!-- Home screen widget: units used and units per day. -->
+        <receiver
+            android:name=".widget.MeterWidget"
+            android:exported="false"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/meter_widget_info" />
+        </receiver>
+
         <!-- WorkManager is initialised by EasyLifeApp (Hilt worker factory). -->
         <provider
             android:name="androidx.startup.InitializationProvider"

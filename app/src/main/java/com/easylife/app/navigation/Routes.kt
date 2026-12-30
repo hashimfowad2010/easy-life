@@ -36,6 +36,7 @@ import kotlinx.serialization.Serializable
 @Serializable data class CalibrateRoute(val meterId: Long)
 @Serializable data object CustomLimitsRoute
 @Serializable data class CustomLimitRoute(val id: Long)
+@Serializable data object FamilyRoute
 
 // Bills
 @Serializable data object BillsRoute

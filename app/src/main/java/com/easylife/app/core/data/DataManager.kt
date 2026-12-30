@@ -1,7 +1,6 @@
 package com.easylife.app.core.data
 
 import android.content.Context
-import android.database.Cursor
 import android.net.Uri
 import androidx.core.app.NotificationManagerCompat
 import com.easylife.app.BuildConfig
@@ -12,8 +11,9 @@ import com.easylife.app.core.scan.ScanDraftStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -27,48 +27,51 @@ class DataManager @Inject constructor(
     private val drafts: ScanDraftStore,
     private val errorLog: ErrorLog,
 ) {
+    private val store = BackupStore(db)
+
     /** Writes every table as JSON to a file the user picked. Returns the number of rows exported. */
     suspend fun exportTo(uri: Uri): Int = withContext(Dispatchers.IO) {
+        val (tables, rows) = store.export()
         val root = JSONObject()
         root.put("app", "Easy Life")
         root.put("version", BuildConfig.VERSION_NAME)
+        root.put("schema", AppDatabase.VERSION)
         root.put("exportedAt", Instant.now().toString())
         root.put("note", "Your own data from this phone. Keep it private: it can contain bills and bank messages.")
-        val tables = JSONObject()
-        var rows = 0
-        val sqlite = db.openHelper.readableDatabase
-        val names = mutableListOf<String>()
-        sqlite.query("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('room_master_table','android_metadata')").use { c ->
-            while (c.moveToNext()) names += c.getString(0)
-        }
-        for (name in names.sorted()) {
-            val arr = JSONArray()
-            sqlite.query("SELECT * FROM `$name`").use { c ->
-                while (c.moveToNext()) {
-                    arr.put(rowToJson(c))
-                    rows++
-                }
-            }
-            tables.put(name, arr)
-        }
         root.put("tables", tables)
-        context.contentResolver.openOutputStream(uri)?.use { it.write(root.toString(2).toByteArray()) }
+        context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(root.toString(2).toByteArray()) } ?: error("Cannot write the file")
         rows
     }
 
-    private fun rowToJson(c: Cursor): JSONObject {
-        val o = JSONObject()
-        for (i in 0 until c.columnCount) {
-            val key = c.getColumnName(i)
-            when (c.getType(i)) {
-                Cursor.FIELD_TYPE_NULL -> o.put(key, JSONObject.NULL)
-                Cursor.FIELD_TYPE_INTEGER -> o.put(key, c.getLong(i))
-                Cursor.FIELD_TYPE_FLOAT -> o.put(key, c.getDouble(i))
-                Cursor.FIELD_TYPE_STRING -> o.put(key, c.getString(i))
-                else -> o.put(key, "(binary)")
+    /** Replaces this phone's data with a file made by [exportTo]. If the file is wrong, nothing changes. */
+    suspend fun restoreFrom(uri: Uri): RestoreResult = withContext(Dispatchers.IO) {
+        try {
+            val text = context.contentResolver.openInputStream(uri)?.use { input ->
+                val bytes = input.readNBytesCompat(MAX_BACKUP_BYTES + 1)
+                if (bytes.size > MAX_BACKUP_BYTES) null else bytes.toString(Charsets.UTF_8)
+            } ?: return@withContext RestoreResult.NotABackup
+            val result = store.restore(text)
+            if (result is RestoreResult.Restored) {
+                prefs.afterRestore()
+                drafts.deleteAll()
+                runCatching { NotificationManagerCompat.from(context).cancelAll() }
             }
+            result
+        } catch (e: Exception) {
+            errorLog.record("restore", e)
+            RestoreResult.NotABackup
         }
-        return o
+    }
+
+    private fun InputStream.readNBytesCompat(max: Int): ByteArray {
+        val out = ByteArrayOutputStream()
+        val buf = ByteArray(16 * 1024)
+        while (out.size() < max) {
+            val n = read(buf, 0, minOf(buf.size, max - out.size()))
+            if (n < 0) break
+            out.write(buf, 0, n)
+        }
+        return out.toByteArray()
     }
 
     /** Erases all app data on this phone. The caller restarts the UI afterwards. */
@@ -78,5 +81,9 @@ class DataManager @Inject constructor(
         errorLog.clear()
         prefs.clearAll()
         runCatching { NotificationManagerCompat.from(context).cancelAll() }
+    }
+
+    private companion object {
+        const val MAX_BACKUP_BYTES = 50 * 1024 * 1024
     }
 }

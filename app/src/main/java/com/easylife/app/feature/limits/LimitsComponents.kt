@@ -54,6 +54,21 @@ fun meterHeadline(d: MeterDashboard, lang: AppLanguage): String {
     }
 }
 
+/** The headline as it should be spoken: without the invisible marks that only help with reading. */
+fun spokenWarning(d: MeterDashboard, lang: AppLanguage): String =
+    meterHeadline(d, lang).filterNot { it.code in 0x2066..0x2069 }.replace("—", ",")
+
+/** Set by the "Listen" button on a notification; read once by the Bijli Guard screen. */
+object ListenRequest {
+    private var pending = false
+
+    fun ask() {
+        pending = true
+    }
+
+    fun take(): Boolean = pending.also { pending = false }
+}
+
 /** Short notes about data quality: readings that went down, needing another reading, using last month's rate. */
 fun meterNotes(d: MeterDashboard, lang: AppLanguage): List<String> {
     val s = d.status ?: return emptyList()

@@ -1,5 +1,6 @@
 package com.easylife.app.feature.limits
 
+import com.easylife.app.core.i18n.SSolar
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -133,12 +134,12 @@ class AddReadingViewModel @Inject constructor(
         }
     }
 
-    fun save(value: Double, date: LocalDate, onDone: () -> Unit) = viewModelScope.launch {
+    fun save(value: Double, export: Double?, date: LocalDate, onDone: () -> Unit) = viewModelScope.launch {
         val s = _state.value
         val meter = s.meter ?: return@launch
         val at = if (date == LocalDate.now()) LocalDateTime.now() else date.atTime(LocalTime.of(20, 0))
         val source = s.provenance?.name ?: Provenance.MANUAL.name
-        limits.addReading(meter.id, value, at.toInstantLocal(), source, s.result?.confidence)
+        limits.addReading(meter.id, value, at.toInstantLocal(), source, s.result?.confidence, export)
         if (!meter.isDemo) impact.log(ImpactEvents.METER_READING, "limits")
         s.result?.reading?.let { aiValue ->
             impact.logCorrections(AiTask.MeterRead, s.provenance?.name ?: "", if (aiValue == value) 0 else 1)
@@ -173,6 +174,7 @@ fun AddReadingScreen(meterId: Long, draftId: String?, nav: NavHostController, vm
             val r = s.result
             var text by remember(r) { mutableStateOf(r?.reading?.toLong()?.toString() ?: "") }
             var date by remember { mutableStateOf(LocalDate.now()) }
+            var exportText by remember { mutableStateOf("") }
             val value = text.toDoubleOrNull()
             val previous = s.previous
             val lower = value != null && previous != null && value < previous
@@ -198,12 +200,15 @@ fun AddReadingScreen(meterId: Long, draftId: String?, nav: NavHostController, vm
                     others.forEach { c -> AssistChip(onClick = { text = c.toLong().toString() }, label = { Text(Fmt.number(c.toLong().toInt())) }) }
                 }
             }
+            if (meter.solarScheme != "NONE") {
+                ConfirmField(SSolar.exportReading.t(), exportText, { exportText = it.filter(Char::isDigit).take(8) }, numeric = true, supporting = SSolar.exportHelp.t())
+            }
             DateField(SLimits.takenOn.t(), date, { date = it ?: LocalDate.now() })
             if (s.imagePath == null) {
                 BigOutlinedButton(SLimits.takePhoto.t(), icon = Icons.Rounded.CameraAlt, onClick = { nav.navigate(MeterCameraRoute(meter.id)) })
             }
             BigButton(SCommon.save.t(), enabled = value != null && value > 0, onClick = {
-                vm.save(value!!, date) {
+                vm.save(value!!, exportText.toDoubleOrNull(), date) {
                     if (!nav.popBackStack(LimitsRoute, inclusive = false)) {
                         nav.navigate(LimitsRoute) { popUpTo(nav.graph.findStartDestination().id) }
                     }

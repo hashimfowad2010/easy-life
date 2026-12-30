@@ -1,5 +1,6 @@
 package com.easylife.app.core.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -21,6 +22,8 @@ data class MeterEntity(
     /** Stored on this phone only. */
     val referenceNo: String? = null,
     val limitUnits: Int = 200,
+    /** False = follow the official protected limit from the tariff data, so a rule change reaches this meter. */
+    @ColumnInfo(defaultValue = "0") val limitCustom: Boolean = false,
     val safetyBuffer: Int = 5,
     /** Date of the last official reading (from the last bill). The current cycle starts here. */
     val cycleStartDate: LocalDate? = null,
@@ -35,9 +38,21 @@ data class MeterEntity(
     val calibrationMultiplier: Double? = null,
     val meterDigits: Int = 5,
     val photoReminderDays: Int = 3,
+    /** SolarScheme: NONE, NET_METERING or NET_BILLING. */
+    @ColumnInfo(defaultValue = "NONE") val solarScheme: String = "NONE",
+    /** Export reading printed on the last bill (solar homes). */
+    val exportStartReading: Double? = null,
+    /** Rs per exported unit, typed by the user (net billing). */
+    val buybackRate: Double? = null,
+    /** Random id used only in messages the user sends to family. */
+    val shareId: String? = null,
+    /** This meter came from a family member's message. */
+    @ColumnInfo(defaultValue = "0") val sharedByFamily: Boolean = false,
     val isDemo: Boolean = false,
     val createdAt: Instant = Instant.now(),
-)
+) {
+    fun effectiveLimit(officialLimit: Int): Int = if (limitCustom) limitUnits else officialLimit
+}
 
 @Entity(
     tableName = "meter_readings",
@@ -53,6 +68,8 @@ data class MeterReadingEntity(
     val confidence: Double? = null,
     val note: String? = null,
     val isDemo: Boolean = false,
+    /** Solar homes: the "export" number on the meter at the same moment. */
+    val exportReading: Double? = null,
 )
 
 /** Monthly units per meter, mostly from the bill's 12-month history table. */
