@@ -1,5 +1,6 @@
 package com.easylife.app.feature.shopping
 
+import com.easylife.app.core.i18n.SStore
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
@@ -403,7 +404,13 @@ fun CompareScreen(listId: Long, nav: NavHostController, vm: ShoppingViewModel = 
     val scope = rememberCoroutineScope()
     val refreshed = SShop.refreshed.t()
     val offline = SShop.offlinePrices.t()
-    LaunchedEffect(d?.list?.id) { if (d != null) vm.logComparison() }
+    val storePrices by vm.storePrices.collectAsStateWithLifecycle()
+    LaunchedEffect(d?.list?.id) {
+        if (d != null) {
+            vm.logComparison()
+            vm.findStorePrices()
+        }
+    }
     Scaffold(
         topBar = {
             EasyTopBar(SShop.compare.t(), onBack = { nav.popBackStack() }, actions = {
@@ -421,6 +428,14 @@ fun CompareScreen(listId: Long, nav: NavHostController, vm: ShoppingViewModel = 
         val itemName = { key: String -> detail.items.firstOrNull { it.itemKey == key }?.let { if (lang == AppLanguage.UR) it.nameUr else it.nameEn } ?: key }
         val storeName = { id: String -> detail.stores[id]?.let { s -> s.name + (s.area?.takeIf { it.isNotBlank() && it != "online" }?.let { " · $it" } ?: "") } ?: id }
         LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item { SectionHeader(SStore.title.t()) }
+            item {
+                StorePrices(
+                    storePrices, vm.onlineStores,
+                    nameOf = { key -> detail.items.firstOrNull { vm.itemId(it) == key }?.let { if (lang == AppLanguage.UR) it.nameUr else it.nameEn } ?: key },
+                    onAgain = { vm.findStorePrices() },
+                )
+            }
             if (syncing) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
             item { InfoBanner(SShop.notGuaranteed.t(), BannerKind.INFO) }
             if (detail.prices.any { it.isDemo }) item { DemoChip() }

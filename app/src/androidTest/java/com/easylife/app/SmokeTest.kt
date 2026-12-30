@@ -187,8 +187,13 @@ class SmokeTest {
         waitText("Compare prices")
         shot("en-14-shopping-list")
         click("Compare prices")
-        waitText("Best single shop")
+        waitText("Prices in stores now")
+        // Live shops: a price, or an honest "couldn't reach" if the test machine is blocked.
+        compose.waitUntil(45_000) {
+            listOf("Cheapest for each item", "Couldn't reach the stores", "Not found in these stores").any { compose.onAllNodesWithText(it, substring = true).fetchSemanticsNodes().isNotEmpty() }
+        }
         shot("en-15-shopping-compare")
+        scrollTo("Best single shop")
         back()
         back()
         back()

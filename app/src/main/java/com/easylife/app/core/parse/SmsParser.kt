@@ -69,6 +69,16 @@ object SmsParser {
 
     fun isPromo(body: String): Boolean = promoPatterns.count { it.containsMatchIn(body) } >= 1
 
+    private val invitation = Regex("""\b(?:win|get\s+(?:up\s*to|rs|pkr|\d)|up\s*to|offer|invite|refer|when\s+you|if\s+you|on\s+your\s+next|apply|eligible|request(?:ed|ing)?|failed|declined|unsuccessful|reminder|due)\b|%|لاٹری|آفر""", RegexOption.IGNORE_CASE)
+    private val done = Regex(
+        """\b(?:sent|paid|received|credited|debited|deducted|withdrawn|withdrew|spent|charged|deposited|refunded|transferred|purchased?|used|successful(?:ly)?|completed)\b""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** A bank app's notification that reports money that has moved, not an offer, a request, a failure or a reminder. */
+    fun isFinishedPayment(body: String): Boolean =
+        findAmount(body) != null && done.containsMatchIn(body) && !invitation.containsMatchIn(body)
+
     // ---------------------------------------------------------------- 3. transactions
 
     private const val AMOUNT = """([\d,]+(?:\.\d{1,2})?)"""

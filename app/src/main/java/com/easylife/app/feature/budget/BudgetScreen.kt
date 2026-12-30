@@ -1,5 +1,7 @@
 package com.easylife.app.feature.budget
 
+import com.easylife.app.core.budget.MoneyStanding
+import com.easylife.app.core.budget.MoneyPlan
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -91,10 +93,14 @@ data class BudgetHome(
     val accounts: Int = 0,
     val txCount: Int = 0,
     val lockEnabled: Boolean = false,
+    val salary: Double? = null,
+    val budget: Double? = null,
+    val money: MoneyStanding? = null,
+    val autoTrack: Boolean = false,
 )
 
 @HiltViewModel
-class BudgetViewModel @Inject constructor(private val repo: BudgetRepository, prefs: PrefsRepository) : ViewModel() {
+class BudgetViewModel @Inject constructor(private val repo: BudgetRepository, private val prefs: PrefsRepository) : ViewModel() {
     private val month = YearMonth.now()
 
     val state: StateFlow<BudgetHome> = combine(
@@ -115,8 +121,15 @@ class BudgetViewModel @Inject constructor(private val repo: BudgetRepository, pr
             accounts = accounts,
             txCount = cur.size,
             lockEnabled = p.biometricLockBudget,
+            salary = p.monthlySalary,
+            budget = p.monthlyBudget,
+            money = MoneyPlan.standing(p.monthlySalary, p.monthlyBudget, txs, month, now),
+            autoTrack = p.notificationListenerEnabled,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BudgetHome())
+
+    fun savePlan(salary: Double?, budget: Double?) = viewModelScope.launch { prefs.setMoneyPlan(salary, budget) }
+    fun setAutoTrack(on: Boolean) = viewModelScope.launch { prefs.setNotificationListenerEnabled(on) }
 
     suspend fun importCsv(text: String): Int = repo.importCsv(text)
 }
@@ -159,6 +172,8 @@ fun BudgetScreen(nav: NavHostController, vm: BudgetViewModel = hiltViewModel()) 
                 return@Scaffold
             }
             LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                s.money?.let { m -> item { MoneyCard(s.salary, s.budget, m) { a, b -> vm.savePlan(a, b) } } }
+                item { AutoTrackCard(s.autoTrack) { vm.setAutoTrack(it) } }
                 if (s.accounts == 0 && s.txCount == 0) {
                     item {
                         EasyCard(containerColor = EasyTheme.colors.budget.container) {

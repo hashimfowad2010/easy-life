@@ -1,5 +1,7 @@
 package com.easylife.app.feature.shopping
 
+import com.easylife.app.core.shopping.Wanted
+import com.easylife.app.core.cloud.StoreSearchClient
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.easylife.app.core.ai.AiError
@@ -68,6 +70,7 @@ class ShoppingViewModel @Inject constructor(
     config: RemoteConfigRepository,
     private val prefs: PrefsRepository,
     private val onlineClient: ShopSearchClient,
+    private val storeClient: StoreSearchClient,
     firebase: FirebaseGateway,
 ) : ViewModel() {
 
@@ -85,6 +88,22 @@ class ShoppingViewModel @Inject constructor(
     val lists: StateFlow<List<ShoppingListEntity>?> = repo.lists.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val retailers: StateFlow<List<Retailer>> = config.config.map { c -> c.retailers.retailers.filter { it.grocery } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    private val _storePrices = MutableStateFlow<StorePriceState>(StorePriceState.Idle)
+    val storePrices = _storePrices.asStateFlow()
+    val onlineStores get() = storeClient.search.stores
+
+    /** Looks every unticked item up in the shops that allow it. Free: no AI and no account needed. */
+    fun findStorePrices() = viewModelScope.launch {
+        val items = detail.value?.items?.filter { !it.checked } ?: return@launch
+        if (items.isEmpty()) return@launch
+        _storePrices.value = StorePriceState.Searching
+        val wanted = items.map { Wanted(itemId(it), it.nameEn, it.qty, it.unit) }.distinctBy { it.key }
+        val plan = runCatching { storeClient.find(wanted) }.getOrNull()
+        _storePrices.value = if (plan == null) StorePriceState.Offline else StorePriceState.Done(plan)
+    }
+
+    fun itemId(i: ShoppingItemEntity): String = i.itemKey ?: "own:${i.nameEn}"
 
     private val listId = MutableStateFlow<Long?>(null)
     private val _syncing = MutableStateFlow(false)

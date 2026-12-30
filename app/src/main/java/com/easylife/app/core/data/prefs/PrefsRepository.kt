@@ -64,6 +64,9 @@ data class UserPrefs(
     val selectedMeterId: Long? = null,
     val activeShoppingListId: Long? = null,
     val ttsGuideShown: Boolean = false,
+    /** Typed once in Budget; used until changed. */
+    val monthlySalary: Double? = null,
+    val monthlyBudget: Double? = null,
 )
 
 @Singleton
@@ -108,6 +111,8 @@ class PrefsRepository @Inject constructor(@ApplicationContext private val contex
         val activeList = longPreferencesKey("active_shopping_list")
         val ttsGuide = booleanPreferencesKey("tts_guide_shown")
         val notified = stringSetPreferencesKey("notified_keys")
+        val salary = longPreferencesKey("monthly_salary")
+        val budget = longPreferencesKey("monthly_budget")
         val syncRev = longPreferencesKey("account_rev")
         val syncHash = stringPreferencesKey("account_hash")
     }
@@ -149,6 +154,8 @@ class PrefsRepository @Inject constructor(@ApplicationContext private val contex
             selectedMeterId = p[K.selectedMeter],
             activeShoppingListId = p[K.activeList],
             ttsGuideShown = p[K.ttsGuide] ?: false,
+            monthlySalary = p[K.salary]?.toDouble(),
+            monthlyBudget = p[K.budget]?.toDouble(),
         )
     }
 
@@ -190,6 +197,10 @@ class PrefsRepository @Inject constructor(@ApplicationContext private val contex
     suspend fun setNotifyBills(v: Boolean) = context.dataStore.edit { it[K.notifyBills] = v }
     suspend fun setNotifyBudget(v: Boolean) = context.dataStore.edit { it[K.notifyBudget] = v }
     suspend fun setNotifyMeterPhoto(v: Boolean) = context.dataStore.edit { it[K.notifyMeter] = v }
+    suspend fun setMoneyPlan(salary: Double?, budget: Double?) = context.dataStore.edit {
+        if (salary == null) it.remove(K.salary) else it[K.salary] = salary.toLong()
+        if (budget == null) it.remove(K.budget) else it[K.budget] = budget.toLong()
+    }
     suspend fun setBiometricLockBudget(v: Boolean) = context.dataStore.edit { it[K.biometric] = v }
     suspend fun setDemoMode(v: Boolean) = context.dataStore.edit { it[K.demo] = v }
     suspend fun setDevToolsUnlocked(v: Boolean) = context.dataStore.edit { it[K.dev] = v }

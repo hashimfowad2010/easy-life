@@ -113,6 +113,7 @@ class SmsReceiver : BroadcastReceiver() {
 class WalletNotificationListener : NotificationListenerService() {
     @Inject lateinit var budget: BudgetRepository
     @Inject lateinit var prefs: PrefsRepository
+    @Inject lateinit var scheduler: WorkScheduler
     @Inject lateinit var errorLog: ErrorLog
     @Inject @ApplicationScope lateinit var scope: CoroutineScope
 
@@ -125,12 +126,15 @@ class WalletNotificationListener : NotificationListenerService() {
         ).joinToString(". ")
         if (text.isBlank()) return
         val label = runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(sbn.packageName, 0)).toString() }.getOrNull() ?: return
-        BankCatalog.bankForSender(label) ?: return
+        val bank = BankCatalog.bankForSender(label) ?: BankCatalog.bankInText(label) ?: return
         scope.launch {
             runCatching {
                 val p = prefs.current()
                 if (p.notificationListenerEnabled && Module.BUDGET in p.enabledModules) {
-                    budget.ingest(label, text, Instant.ofEpochMilli(sbn.postTime), "NOTIFICATION")
+                    if (SmsParser.isSecurityMessage(text) || !SmsParser.isFinishedPayment(text)) return@runCatching
+                    budget.ensureAccount(bank.id)
+                    budget.ingest(bank.senderKeys.first(), text, Instant.ofEpochMilli(sbn.postTime), "NOTIFICATION", userChosen = true)
+                    scheduler.checkSoon()
                 }
             }.onFailure { errorLog.record("notification-listener", it) }
         }

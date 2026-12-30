@@ -90,6 +90,11 @@ class BudgetRepository @Inject constructor(
     suspend fun addAccount(bankId: String, nickname: String, last4: String?): Long =
         dao.insertAccount(AccountEntity(bankId = bankId, nickname = nickname.ifBlank { BankCatalog.byId(bankId).nameEn }, last4 = last4?.filter(Char::isDigit)?.takeLast(4)?.ifBlank { null }))
 
+    /** A bank app that starts reporting payments gets its account by itself. */
+    suspend fun ensureAccount(bankId: String) {
+        if (dao.getAccounts().none { it.bankId == bankId }) addAccount(bankId, "", null)
+    }
+
     suspend fun deleteAccount(id: Long) = dao.deleteAccount(id)
 
     suspend fun allowSenders(list: List<Pair<String, String>>) =
@@ -127,6 +132,8 @@ class BudgetRepository @Inject constructor(
         if (SmsParser.isSecurityMessage(body)) return IngestResult.DISCARDED_SECURITY
         // 2. Only allow-listed senders (or a message the user chose to add).
         if (!isDemo && !userChosen && !isAllowed(sender)) return IngestResult.NOT_ALLOWED
+        // Apps also notify about offers ("Win Rs 5,000"): only a finished payment counts, and nothing else is kept.
+        if (channel == "NOTIFICATION" && !SmsParser.isFinishedPayment(body)) return IngestResult.PROMO
         // Same message delivered twice (e.g. re-import).
         if (dao.countSameRaw(sender, body, receivedAt) > 0) return IngestResult.DUPLICATE
 
