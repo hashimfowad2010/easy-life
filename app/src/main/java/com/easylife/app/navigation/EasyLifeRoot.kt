@@ -1,5 +1,6 @@
 package com.easylife.app.navigation
 
+import com.easylife.app.feature.account.AccountScreen
 import com.easylife.app.feature.limits.ListenRequest
 import com.easylife.app.feature.family.FamilyScreen
 import androidx.compose.animation.fadeIn
@@ -155,6 +156,7 @@ fun EasyLifeRoot(viewModel: MainViewModel, prefs: UserPrefs) {
                 composable<TodayRoute> { TodayScreen(nav = nav, onScan = { showScanSheet = true }) }
                 composable<ModulesRoute> { ModulesScreen(nav = nav) }
                 composable<SettingsRoute> { SettingsScreen(nav = nav) }
+                composable<AccountRoute> { AccountScreen(onBack = { nav.popBackStack() }) }
                 composable<SmartAiRoute> { SmartAiScreen(onBack = { nav.popBackStack() }) }
                 composable<PrivacyRoute> { PrivacyScreen(onBack = { nav.popBackStack() }) }
                 composable<NotificationSettingsRoute> { NotificationSettingsScreen(onBack = { nav.popBackStack() }) }

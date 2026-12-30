@@ -2,6 +2,36 @@
 // Placeholders use Kotlin/printf style (%1$s, %2$d); format them with fmtTxt().
 import { T } from './txt'
 
+// ---- AccountStrings.kt
+export const SAccount = {
+  title: T("My account", "میرا اکاؤنٹ"),
+  rowOff: T("Log in to see your data on other devices", "دوسرے فون یا کمپیوٹر پر اپنا ڈیٹا دیکھنے کے لیے لاگ ان کریں"),
+  intro: T("One account for the app and the website. Your data is locked on this device with your password before it is sent, so nobody else can read it, not even us or Google.", "ایپ اور ویب سائٹ کے لیے ایک ہی اکاؤنٹ۔ آپ کا ڈیٹا بھیجنے سے پہلے اسی ڈیوائس پر آپ کے پاس ورڈ سے بند کیا جاتا ہے، اس لیے کوئی اور اسے نہیں پڑھ سکتا، نہ ہم نہ گوگل۔"),
+  noReset: T("Write your password down somewhere safe. It can't be reset: without it, the data in your account can't be opened.", "اپنا پاس ورڈ کسی محفوظ جگہ لکھ لیں۔ اسے دوبارہ نہیں بنایا جا سکتا: اس کے بغیر اکاؤنٹ کا ڈیٹا نہیں کھل سکتا۔"),
+  sent: T("Kept in the account: bills, readings, budget, lists and papers. Never sent: the text of bank messages, and one-time codes.", "اکاؤنٹ میں: بل، ریڈنگ، بجٹ، فہرستیں اور کاغذات۔ کبھی نہیں بھیجے جاتے: بینک پیغامات کا متن اور OTP۔"),
+  email: T("Email", "ای میل"),
+  password: T("Password (at least 8 characters)", "پاس ورڈ (کم از کم 8 حروف)"),
+  logIn: T("Log in", "لاگ ان"),
+  signUp: T("Create account", "اکاؤنٹ بنائیں"),
+  logOut: T("Log out", "لاگ آؤٹ"),
+  logOutNote: T("Your data stays on this device after you log out.", "لاگ آؤٹ کے بعد بھی ڈیٹا اس ڈیوائس پر رہتا ہے۔"),
+  syncNow: T("Sync now", "ابھی سنک کریں"),
+  working: T("One moment…", "ایک لمحہ…"),
+  synced: T("Everything is up to date", "سب کچھ تازہ ہے"),
+  conflictTitle: T("This device and your account are different", "اس ڈیوائس اور اکاؤنٹ کا ڈیٹا مختلف ہے"),
+  conflictBody: T("Which one do you want to keep? The other one will be replaced.", "آپ کون سا رکھنا چاہتے ہیں؟ دوسرا بدل دیا جائے گا۔"),
+  keepAccount: T("Keep my account's data", "اکاؤنٹ والا رکھیں"),
+  keepDevice: T("Keep this device's data", "اس ڈیوائس والا رکھیں"),
+  delete: T("Delete my account", "میرا اکاؤنٹ حذف کریں"),
+  deleteBody: T("Deletes the account and the data stored in it. Data on this device stays.", "اکاؤنٹ اور اس میں محفوظ ڈیٹا مٹ جائے گا۔ اس ڈیوائس کا ڈیٹا رہے گا۔"),
+  errLogin: T("The email or password is not right.", "ای میل یا پاس ورڈ درست نہیں۔"),
+  errExists: T("There is already an account with this email. Log in instead.", "اس ای میل کا اکاؤنٹ پہلے سے ہے۔ لاگ ان کریں۔"),
+  errInput: T("Enter a valid email and a password of at least 8 characters.", "درست ای میل اور کم از کم 8 حروف کا پاس ورڈ لکھیں۔"),
+  errOffline: T("No connection. Try again when you are online.", "انٹرنیٹ نہیں ہے۔ کنکشن آنے پر دوبارہ کوشش کریں۔"),
+  errOff: T("Accounts are not switched on yet.", "اکاؤنٹ ابھی آن نہیں ہیں۔"),
+  errOther: T("That did not work. Nothing was changed. Please try again.", "یہ نہیں ہو سکا۔ کچھ نہیں بدلا۔ دوبارہ کوشش کریں۔"),
+} as const
+
 // ---- BudgetStrings.kt
 export const SBudget = {
   title: T("Budget", "بجٹ"),
@@ -612,7 +642,7 @@ export const SNotify = {
 export const SPrivacy = {
   title: T("Privacy", "پرائیویسی"),
   points: [
-    [T("Your data stays on this phone", "آپ کا ڈیٹا اسی فون پر رہتا ہے"), T("Bills, meter readings, bank messages, transactions and lists are saved only on this phone, in an encrypted database. They are never synced or backed up to any server.", "بل، میٹر ریڈنگ، بینک پیغامات، لین دین اور فہرستیں صرف اسی فون پر خفیہ (encrypted) ڈیٹا بیس میں محفوظ ہوتی ہیں۔ یہ کبھی کسی سرور پر نہیں جاتیں۔")],
+    [T("Your data stays on this phone", "آپ کا ڈیٹا اسی فون پر رہتا ہے"), T("Bills, meter readings, bank messages, transactions and lists are saved only on this phone, in an encrypted database. They are not sent anywhere on their own or backed up to any server. If you choose to create an account, a copy goes to it, locked with your password on this device first, so only you can open it.", "بل، میٹر ریڈنگ، بینک پیغامات، لین دین اور فہرستیں صرف اسی فون پر خفیہ (encrypted) ڈیٹا بیس میں محفوظ ہوتی ہیں۔ یہ کبھی کسی سرور پر نہیں جاتیں۔ اگر آپ خود اکاؤنٹ بنائیں تو ایک کاپی اس میں جاتی ہے، جو پہلے اسی ڈیوائس پر آپ کے پاس ورڈ سے بند ہوتی ہے، اس لیے صرف آپ کھول سکتے ہیں۔")],
     [T("No bank passwords, ever", "بینک پاس ورڈ کبھی نہیں"), T("Easy Life never asks for bank usernames, passwords, PINs, OTPs, CVVs, full card or account numbers. Adding a bank means choosing its name and, if you like, the last 4 digits.", "آسان زندگی کبھی بینک یوزر نیم، پاس ورڈ، پن، OTP، CVV، پورا کارڈ یا اکاؤنٹ نمبر نہیں مانگتی۔ بینک شامل کرنے کا مطلب صرف بینک کا نام اور چاہیں تو آخری 4 ہندسے۔")],
     [T("OTP messages are thrown away", "OTP پیغامات فوراً ضائع"), T("Messages with OTPs, PINs or passwords are recognised and discarded immediately. They are never stored or sent anywhere.", "OTP، پن یا پاس ورڈ والے پیغامات پہچان کر فوراً ضائع کر دیے جاتے ہیں۔ یہ نہ محفوظ ہوتے ہیں نہ کہیں بھیجے جاتے ہیں۔")],
     [T("Photos are read on the phone", "تصاویر فون پر ہی پڑھی جاتی ہیں"), T("Bill, meter and receipt photos are read on your phone (or, only if you turned Smart AI on, sent to Gemini with numbers, names and addresses blacked out) and deleted after you save the result.", "بل، میٹر اور رسید کی تصاویر فون پر پڑھی جاتی ہیں (یا، صرف اگر آپ نے سمارٹ AI آن کیا ہو، نمبر، نام اور پتے کالے کر کے جیمنائی کو بھیجی جاتی ہیں) اور نتیجہ محفوظ ہونے کے بعد مٹا دی جاتی ہیں۔")],

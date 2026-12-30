@@ -1,5 +1,8 @@
 package com.easylife.app.feature.settings
 
+import com.easylife.app.navigation.AccountRoute
+import com.easylife.app.core.i18n.SAccount
+import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material.icons.rounded.Restore
 import com.easylife.app.core.data.RestoreResult
@@ -235,6 +238,10 @@ fun SettingsScreen(nav: NavHostController, vm: SettingsViewModel = hiltViewModel
             SettingsNavRow(SSettings.notifications.t(), icon = Icons.Rounded.Notifications, onClick = { nav.navigate(NotificationSettingsRoute) })
             SettingsSwitchRow(SSettings.budgetLock.t(), checked = p.biometricLockBudget, onCheckedChange = { on -> if (on) vm.setBiometric(true) else ifUnlocked { vm.setBiometric(false) } }, icon = Icons.Rounded.Fingerprint)
             SettingsNavRow(SSettings.city.t(), trailing = p.city + (p.pilotCode?.let { " · $it" } ?: ""), icon = Icons.Rounded.LocationCity, onClick = { editCity = true })
+        }
+
+        SettingsGroup(SAccount.title.t()) {
+            SettingsNavRow(SAccount.title.t(), subtitle = SAccount.rowOff.t(), icon = Icons.Rounded.AccountCircle, onClick = { ifUnlocked { nav.navigate(AccountRoute) } })
         }
 
         SettingsGroup(SSettings.dataSection.t()) {

@@ -1,5 +1,6 @@
 package com.easylife.app.core.notify
 
+import com.easylife.app.core.account.AccountRepository
 import com.easylife.app.widget.WidgetUpdater
 import android.content.Context
 import androidx.hilt.work.HiltWorker
@@ -60,6 +61,19 @@ class ImpactUploadWorker @AssistedInject constructor(
     }
 }
 
+/** Sends and fetches the account's data when the app is opened or left. Does nothing without a login. */
+@HiltWorker
+class AccountSyncWorker @AssistedInject constructor(
+    @Assisted context: Context,
+    @Assisted params: WorkerParameters,
+    private val account: AccountRepository,
+) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        account.sync()
+        return Result.success()
+    }
+}
+
 @Singleton
 class WorkScheduler @Inject constructor(@ApplicationContext private val context: Context) {
 
@@ -86,6 +100,16 @@ class WorkScheduler @Inject constructor(@ApplicationContext private val context:
             "check-soon",
             ExistingWorkPolicy.REPLACE,
             OneTimeWorkRequestBuilder<DailyCheckWorker>().setInitialDelay(5, TimeUnit.SECONDS).build(),
+        )
+    }
+
+    fun syncAccountSoon() {
+        wm.enqueueUniqueWork(
+            "account-sync",
+            ExistingWorkPolicy.REPLACE,
+            OneTimeWorkRequestBuilder<AccountSyncWorker>()
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .build(),
         )
     }
 

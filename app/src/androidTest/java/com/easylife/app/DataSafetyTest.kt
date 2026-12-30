@@ -195,6 +195,23 @@ class DataSafetyTest {
         Unit
     }
 
+    /** What the website saves in the account opens in the app, and the bank message texts here are left alone. */
+    @Test
+    fun accountDataFromTheWebsiteOpensInTheApp() = runBlocking {
+        val phone = newDb()
+        fill(phone)
+        phone.budgetDao().insertRaw(com.easylife.app.core.data.db.RawMessageEntity(sender = "HBL", body = "stays here", receivedAt = Instant.now(), channel = "PASTE", status = "PARSED"))
+        val text = instrumentation.context.assets.open("web-account.json").reader().readText()
+        assertIs<RestoreResult.Restored>(BackupStore(phone).restore(text, onlyTablesInFile = true))
+        val meter = phone.meterDao().getMeters().single()
+        assertEquals(LocalDate.of(2026, 12, 17), meter.cycleStartDate)
+        assertEquals(4, phone.meterDao().getReadings(meter.id).size)
+        assertTrue(phone.billDao().getAll().any { it.provider == "LESCO" && it.amountWithinDue == 6407.0 })
+        assertTrue(phone.budgetDao().getAllTransactions().size > 10)
+        assertEquals("stays here", phone.budgetDao().getRaw(1)?.body)
+        Unit
+    }
+
     /** Draws the widget as a launcher would and keeps the pictures. */
     @Test
     fun widgetDrawsInBothLanguages() {

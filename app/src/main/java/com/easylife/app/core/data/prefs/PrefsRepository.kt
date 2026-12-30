@@ -108,6 +108,8 @@ class PrefsRepository @Inject constructor(@ApplicationContext private val contex
         val activeList = longPreferencesKey("active_shopping_list")
         val ttsGuide = booleanPreferencesKey("tts_guide_shown")
         val notified = stringSetPreferencesKey("notified_keys")
+        val syncRev = longPreferencesKey("account_rev")
+        val syncHash = stringPreferencesKey("account_hash")
     }
 
     val prefs: Flow<UserPrefs> = context.dataStore.data.map { p ->
@@ -227,6 +229,10 @@ class PrefsRepository @Inject constructor(@ApplicationContext private val contex
         }
         return first
     }
+
+    /** The account revision this phone last had, and a hash of the data at that moment. */
+    suspend fun syncMark(): Pair<Long, String> = context.dataStore.data.first().let { (it[K.syncRev] ?: 0L) to (it[K.syncHash] ?: "") }
+    suspend fun setSyncMark(rev: Long, hash: String) = context.dataStore.edit { it[K.syncRev] = rev; it[K.syncHash] = hash }
 
     /** After restoring a backup: ids from the old data no longer mean anything. */
     suspend fun afterRestore() = context.dataStore.edit {

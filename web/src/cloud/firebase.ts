@@ -28,6 +28,7 @@ function readConfig(): WebConfig | null {
 const config = readConfig()
 
 export const firebaseConfigured = config != null
+export const firebaseOptions = config
 
 let appPromise: Promise<FirebaseApp> | null = null
 

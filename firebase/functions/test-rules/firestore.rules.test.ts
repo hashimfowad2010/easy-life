@@ -123,7 +123,28 @@ describe("server-only and private data", () => {
     await assertFails(setDoc(doc(alice(), "rateLimits/ai_2026-10-23_alice"), { count: 0 }));
   });
 
-  it("financial data has no place in Firestore at all", async () => {
+  it("an account is one locked copy that only its own login can touch", async () => {
+    const as = (uid: string, provider: "password" | "anonymous") => env.authenticatedContext(uid, { firebase: { sign_in_provider: provider } } as never).firestore();
+    const copy = (rev: number, over = {}) => ({ v: 1, rev, data: "bG9ja2Vk", from: "android", updatedAt: serverTimestamp(), ...over });
+    const mine = doc(as("ali", "password"), "accounts/ali");
+    await assertFails(setDoc(mine, copy(2)));
+    await assertSucceeds(setDoc(mine, copy(1)));
+    await assertFails(setDoc(mine, copy(1)));
+    await assertFails(setDoc(mine, copy(3)));
+    await assertFails(setDoc(mine, copy(2, { bills: [1] })));
+    await assertFails(setDoc(mine, copy(2, { data: "x".repeat(1000001) })));
+    await assertSucceeds(setDoc(mine, copy(2, { from: "web" })));
+    await assertSucceeds(getDoc(mine));
+    for (const other of [as("sara", "password"), as("ali", "anonymous"), nobody()]) {
+      await assertFails(getDoc(doc(other, "accounts/ali")));
+      await assertFails(setDoc(doc(other, "accounts/ali"), copy(3)));
+      await assertFails(deleteDoc(doc(other, "accounts/ali")));
+    }
+    await assertFails(getDocs(collection(as("ali", "password"), "accounts")));
+    await assertSucceeds(deleteDoc(mine));
+  });
+
+  it("financial data has no readable place in Firestore", async () => {
     for (const name of ["transactions", "bills", "sms", "users", "accounts"]) {
       await assertFails(setDoc(doc(alice(), `${name}/x`), { amount: 100 }));
       await assertFails(getDoc(doc(alice(), `${name}/x`)));

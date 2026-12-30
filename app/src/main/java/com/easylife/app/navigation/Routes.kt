@@ -10,6 +10,7 @@ import kotlinx.serialization.Serializable
 @Serializable data object SettingsRoute
 
 // Settings pages
+@Serializable data object AccountRoute
 @Serializable data object SmartAiRoute
 @Serializable data object PrivacyRoute
 @Serializable data object NotificationSettingsRoute

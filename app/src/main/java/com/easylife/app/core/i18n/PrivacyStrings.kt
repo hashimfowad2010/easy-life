@@ -5,8 +5,8 @@ object SPrivacy {
     val title = Txt("Privacy", "پرائیویسی")
     val points: List<Pair<Txt, Txt>> = listOf(
         Txt("Your data stays on this phone", "آپ کا ڈیٹا اسی فون پر رہتا ہے") to Txt(
-            "Bills, meter readings, bank messages, transactions and lists are saved only on this phone, in an encrypted database. They are never synced or backed up to any server.",
-            "بل، میٹر ریڈنگ، بینک پیغامات، لین دین اور فہرستیں صرف اسی فون پر خفیہ (encrypted) ڈیٹا بیس میں محفوظ ہوتی ہیں۔ یہ کبھی کسی سرور پر نہیں جاتیں۔",
+            "Bills, meter readings, bank messages, transactions and lists are saved only on this phone, in an encrypted database. They are not sent anywhere on their own or backed up to any server. If you choose to create an account, a copy goes to it, locked with your password on this device first, so only you can open it.",
+            "بل، میٹر ریڈنگ، بینک پیغامات، لین دین اور فہرستیں صرف اسی فون پر خفیہ (encrypted) ڈیٹا بیس میں محفوظ ہوتی ہیں۔ یہ کبھی کسی سرور پر نہیں جاتیں۔ اگر آپ خود اکاؤنٹ بنائیں تو ایک کاپی اس میں جاتی ہے، جو پہلے اسی ڈیوائس پر آپ کے پاس ورڈ سے بند ہوتی ہے، اس لیے صرف آپ کھول سکتے ہیں۔",
         ),
         Txt("No bank passwords, ever", "بینک پاس ورڈ کبھی نہیں") to Txt(
             "Easy Life never asks for bank usernames, passwords, PINs, OTPs, CVVs, full card or account numbers. Adding a bank means choosing its name and, if you like, the last 4 digits.",

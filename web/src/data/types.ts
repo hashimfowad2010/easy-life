@@ -39,6 +39,9 @@ export interface Prefs {
   /** Ask for the phone's screen lock (fingerprint/face/PIN, via the browser) before showing Budget. */
   budgetLock: boolean
   budgetLockCredential: string | null
+  /** The account revision this browser last had, and a hash of the data at that moment. */
+  accountRev?: number
+  accountHash?: string
   demoMode: boolean
   devToolsUnlocked: boolean
   installedAt: LDT | null
@@ -358,6 +361,8 @@ export interface ErrorEntry {
 
 export interface AppData {
   v: 1
+  /** Account data only the Android app uses, kept so it is not lost when this browser saves. */
+  carry?: Record<string, unknown[]>
   nextId: number
   prefs: Prefs
   meters: Meter[]

@@ -1,5 +1,7 @@
 # Progress
 
+> **Next: v0.11.0** (branch `fix/audit-dec-2026`): audit fixes, backup restore, family updates by message, home screen widget, Listen button, solar homes, official-limit changes, shared prices without the index, private bill report. Android only; the website has the audit fixes. Still open: tune the bill reader on real bills (needs samples), a TalkBack walk, fingerprint lock on a real phone.
+
 **Latest release: [v0.10.0](https://github.com/hashimfowad2010/easy-life/releases/tag/v0.10.0)**: Easy Life as a website at **https://hashimfowad2010.github.io/easy-life/** (installable, offline, English/Urdu), same app APKs. Earlier: v0.9.5 (colour schemes, text size, cleaner look), v0.9.4 (two APKs, share/paste bank SMS), v0.9.3 (Firebase connected; blocked by Play Protect on some phones), v0.9.2 (Gemini, Firebase off), v0.9.1 (smaller download), v0.9.0 (first release, 120 MB).
 
 Updated: 3 Dec 2026. Every item marked done is in `main`, builds in CI and passes its unit tests. The emulator smoke test walks the main screens in English and Urdu on every push.

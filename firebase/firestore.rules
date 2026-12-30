@@ -94,6 +94,22 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Accounts: one locked (end-to-end encrypted) copy of a person's data, readable only by that login.
+    // The next revision must follow the last one, so two devices can't overwrite each other unseen.
+    match /accounts/{uid} {
+      function owner() {
+        return request.auth != null && request.auth.uid == uid && request.auth.token.firebase.sign_in_provider == 'password';
+      }
+      allow get, delete: if owner();
+      allow create, update: if owner()
+        && request.resource.data.keys().hasOnly(['v', 'rev', 'data', 'from', 'updatedAt'])
+        && request.resource.data.v == 1
+        && request.resource.data.rev == (resource == null ? 1 : resource.data.rev + 1)
+        && str(request.resource.data.data, 1000000)
+        && request.resource.data.from in ['android', 'web']
+        && request.resource.data.updatedAt == request.time;
+    }
+
     // Everything else is closed.
     match /{document=**} {
       allow read, write: if false;

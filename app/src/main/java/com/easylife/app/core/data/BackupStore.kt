@@ -40,7 +40,7 @@ class BackupStore(private val db: AppDatabase) {
      * Replaces everything on this phone with the backup, in one transaction: if anything in the file is wrong, the
      * phone keeps what it had. Demo rows are left out, and columns this version doesn't know are ignored.
      */
-    suspend fun restore(text: String): RestoreResult {
+    suspend fun restore(text: String, onlyTablesInFile: Boolean = false): RestoreResult {
         val root = runCatching { JSONObject(text) }.getOrNull() ?: return RestoreResult.NotABackup
         val app = root.optString("app")
         if (app.startsWith("Easy Life (website)")) return RestoreResult.WebsiteFile
@@ -53,7 +53,8 @@ class BackupStore(private val db: AppDatabase) {
             val sqlite = db.openHelper.writableDatabase
             // Parents and children can then be written in any order; the links are checked at the end.
             sqlite.execSQL("PRAGMA defer_foreign_keys = ON")
-            val names = tableNames(sqlite)
+            // Account sync leaves some tables (bank message texts) out: those stay as they are on this phone.
+            val names = tableNames(sqlite).filter { !onlyTablesInFile || tables.has(it) }
             names.forEach { sqlite.execSQL("DELETE FROM `$it`") }
             var count = 0
             for (name in names) {

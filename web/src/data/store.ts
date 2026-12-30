@@ -10,6 +10,7 @@ const DB_NAME = 'easy-life'
 const STORE = 'kv'
 const DATA_KEY = 'data'
 const CRYPTO_KEY = 'key'
+const ACCOUNT_KEY = 'account-key'
 
 function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -43,6 +44,10 @@ async function getKey(): Promise<CryptoKey> {
   await idb('readwrite', (s) => s.put(key, CRYPTO_KEY))
   return key
 }
+
+/** The account's data key: usable by this site, but not readable by any script. */
+export const getAccountKey = () => idb<CryptoKey | undefined>('readonly', (s) => s.get(ACCOUNT_KEY))
+export const setAccountKey = (k: CryptoKey | null) => idb<unknown>('readwrite', (s) => (k ? s.put(k, ACCOUNT_KEY) : s.delete(ACCOUNT_KEY)))
 
 interface Sealed {
   iv: Uint8Array
@@ -132,6 +137,13 @@ export function act<R>(fn: (d: AppData) => R): R {
   emit()
   scheduleSave()
   return out
+}
+
+/** Account sync: put another device's data in place of this one's. */
+export function replaceState(next: AppData): void {
+  state = migrate(next)
+  emit()
+  scheduleSave()
 }
 
 export function subscribe(l: () => void) {

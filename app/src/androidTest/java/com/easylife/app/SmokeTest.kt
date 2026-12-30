@@ -231,6 +231,10 @@ class SmokeTest {
         shot("en-16-impact-report")
         back()
         waitText("Language")
+        click("Log in to see your data")
+        waitText("Create account")
+        shot("en-24-account")
+        back()
         solarHome()
         familyMessage()
         // Urdu: the whole UI right-to-left. Switch while the app is open, then start fresh on Today.

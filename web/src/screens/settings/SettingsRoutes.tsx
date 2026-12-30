@@ -15,7 +15,7 @@ import { clearDemo, loadDemo } from '../../data/demo'
 import { act, deleteEverything, exportJson, importJson, useData } from '../../data/store'
 import { MODULES, type Palette, type TextSize, type ThemeMode } from '../../data/types'
 import { Fmt } from '../../i18n/fmt'
-import { SAiConsent, SBills, SCommon, SImpact, SPrivacy, SSettings } from '../../i18n/appStrings'
+import { SAccount, SAiConsent, SBills, SCommon, SImpact, SPrivacy, SSettings } from '../../i18n/appStrings'
 import { SWeb } from '../../i18n/webStrings'
 import type { Txt } from '../../i18n/txt'
 import { Button, Card, ConfirmSheet, Field, Page, Sheet, Toggle, TopBar, toast } from '../../ui/components'
@@ -26,12 +26,15 @@ import { HBar, MODULE_INFO, ModuleIcon } from '../../ui/shared'
 import { paletteSwatch } from '../../ui/theme'
 import { PAKISTAN_CITIES } from '../Onboarding'
 import { NotFound } from '../../App'
+import { Account } from './Account'
 import { DevTools } from './DevTools'
 
 export default function SettingsRoutes({ seg }: { seg: string[] }) {
   switch (seg[0]) {
     case undefined:
       return <SettingsHome />
+    case 'account':
+      return <Account />
     case 'ai':
       return <SmartAi />
     case 'privacy':
@@ -247,6 +250,10 @@ function SettingsHome() {
           onChange={(v) => void setBudgetLock(v)}
         />
         <Row icon="store" title={t(SWeb.cityTitle)} trailing={<span className="muted small en">{p.city + (p.pilotCode ? ` · ${p.pilotCode}` : '')}</span>} onClick={() => setEditCity(true)} />
+      </Group>
+
+      <Group title={t(SAccount.title)}>
+        <Row icon="lock" title={t(SAccount.title)} sub={t(SAccount.rowOff)} onClick={() => go('/settings/account')} />
       </Group>
 
       <Group title={t(SSettings.dataSection)}>

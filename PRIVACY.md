@@ -4,7 +4,7 @@
 
 ## English
 
-1. **Your data stays on this phone.** Bills, meter readings, bank messages, transactions and shopping lists are saved only on your phone, in an encrypted database. They are never synced or backed up to a server.
+1. **Your data stays on this phone.** Bills, meter readings, bank messages, transactions and shopping lists are saved only on your phone, in an encrypted database. They are not sent to a server on their own. If you choose to create an account, a copy goes to it, locked with your password on this device first, so only you can open it.
 2. **No bank passwords, ever.** Easy Life never asks for bank usernames, passwords, PINs, OTPs, CVVs, or full card/account numbers. "Adding a bank" means choosing its name and, if you like, the last 4 digits.
 3. **OTP messages are thrown away.** Messages containing OTPs, PINs or passwords are recognised and discarded immediately — never stored, never sent.
 4. **Photos are read on the phone** (or, only if you turned Smart AI on, sent to Gemini with numbers, names and addresses blacked out) and deleted after you save the result.
@@ -19,7 +19,7 @@ Easy Life gives estimates and simple explanations, not financial, medical or leg
 
 ## اردو
 
-1. **آپ کا ڈیٹا اسی فون پر رہتا ہے۔** بل، میٹر ریڈنگ، بینک پیغامات، لین دین اور خریداری کی فہرستیں صرف آپ کے فون پر خفیہ ڈیٹا بیس میں محفوظ ہوتی ہیں۔ یہ کبھی کسی سرور پر نہیں جاتیں۔
+1. **آپ کا ڈیٹا اسی فون پر رہتا ہے۔** بل، میٹر ریڈنگ، بینک پیغامات، لین دین اور خریداری کی فہرستیں صرف آپ کے فون پر خفیہ ڈیٹا بیس میں محفوظ ہوتی ہیں۔ یہ خود بخود کسی سرور پر نہیں جاتیں۔ اگر آپ خود اکاؤنٹ بنائیں تو ایک کاپی اس میں جاتی ہے، جو پہلے اسی ڈیوائس پر آپ کے پاس ورڈ سے بند ہوتی ہے، اس لیے صرف آپ کھول سکتے ہیں۔
 2. **بینک پاس ورڈ کبھی نہیں۔** آسان زندگی کبھی بینک یوزر نیم، پاس ورڈ، پن، OTP، CVV یا پورا کارڈ/اکاؤنٹ نمبر نہیں مانگتی۔ بینک شامل کرنے کا مطلب صرف بینک کا نام اور چاہیں تو آخری 4 ہندسے۔
 3. **OTP پیغامات فوراً ضائع۔** OTP، پن یا پاس ورڈ والے پیغامات پہچان کر فوراً ضائع کر دیے جاتے ہیں — نہ محفوظ ہوتے ہیں نہ بھیجے جاتے ہیں۔
 4. **تصاویر فون پر ہی پڑھی جاتی ہیں** (یا، صرف اگر آپ نے سمارٹ AI آن کیا ہو، نمبر، نام اور پتے کالے کر کے جیمنائی کو بھیجی جاتی ہیں) اور نتیجہ محفوظ ہونے کے بعد مٹا دی جاتی ہیں۔

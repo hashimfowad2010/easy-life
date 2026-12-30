@@ -1,6 +1,7 @@
 // The app shell: theme, language, bottom navigation and routes. Feature screens load on demand.
 import { lazy, Suspense, useEffect, type ReactNode } from 'react'
 import { runAlerts } from './app/alerts'
+import { syncAccountQuietly } from './app/account'
 import { syncOnOpen } from './app/sync'
 import { useData, isStorageOk } from './data/store'
 import type { ModuleId } from './data/types'
@@ -44,6 +45,7 @@ export default function App() {
   useEffect(() => {
     if (!p.onboardingDone) return
     const run = () => {
+      void syncAccountQuietly()
       if (document.visibilityState !== 'visible') return
       runAlerts()
       void syncOnOpen()

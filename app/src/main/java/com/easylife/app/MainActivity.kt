@@ -1,5 +1,7 @@
 package com.easylife.app
 
+import javax.inject.Inject
+import com.easylife.app.core.notify.WorkScheduler
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -24,6 +26,8 @@ import dagger.hilt.android.AndroidEntryPoint
 class MainActivity : AppCompatActivity() {
 
     private val viewModel: MainViewModel by viewModels()
+
+    @Inject lateinit var scheduler: WorkScheduler
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()
@@ -53,10 +57,12 @@ class MainActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         BudgetSession.onReturn()
+        runCatching { scheduler.syncAccountSoon() }
     }
 
     override fun onStop() {
         BudgetSession.onLeave()
+        runCatching { scheduler.syncAccountSoon() }
         super.onStop()
     }
 
